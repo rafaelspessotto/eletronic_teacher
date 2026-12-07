@@ -1558,9 +1558,7 @@ function fieldsFor(c){const f=[];const sel_=(k,opts,lab)=>f.push(`<label class="
   const chips=(k,vals)=>f.push(`<div class="chipset">${vals.map(([v,t])=>`<button data-set="${k}" data-v="${v}">${t}</button>`).join('')}</div>`);
   switch(c.tipo){
   case'fonte':inp('tensao','Tensão (V)',c.tensao);chips('tensao',[[3,'3 V · 2 AA'],[4.5,'4,5 V · 3 AA'],[5,'5 V · USB'],[9,'9 V'],[12,'12 V']]);break;
-  case'resistencia':inp('valor','Resistência',fmtOhm(c.valor).replace(/\s/g,''),'Escreve por exemplo 470, 4k7 ou 1M');chips('valor',[[100,'100'],[220,'220'],[330,'330'],[470,'470'],[1000,'1k'],[2200,'2k2'],[4700,'4k7'],[10000,'10k']]);
-    f.push(`<div><div class="tag" style="margin-bottom:6px">Cores das riscas (da esquerda para a direita)</div><div class="bands">${bandas(c.valor).map(b=>`<span><b style="background:#${b[1].toString(16).padStart(6,'0')}"></b>${b[0]}</span>`).join('')}</div></div>`);
-    sel_('potencia',[[.125,'1/8 W'],[.25,'1/4 W (a mais comum)'],[.5,'1/2 W'],[1,'1 W'],[2,'2 W']],'Potência que aguenta');break;
+  case'resistencia':f.push(`<div id="rc" data-rcid="${esc(c.id)}" style="display:flex;flex-direction:column;gap:12px"></div>`);sel_('potencia',[[.125,'1/8 W'],[.25,'1/4 W (a mais comum)'],[.5,'1/2 W'],[1,'1 W'],[2,'2 W']],'Potência que aguenta');break;
   case'led':sel_('cor',Object.entries(LED_CORES).map(([k,v])=>[k,`${k} (acende a partir de ~${fmt(v.vf)} V)`]),'Cor');break;
   case'diodo':sel_('modelo',Object.entries(DIODOS).map(([k,v])=>[k,`${k}: ${v.desc}, ${fmt(v.vf,2)} V`]),'Modelo');break;
   case'condensador':sel_('variante',[['eletrolitico','Eletrolítico (tem + e −)'],['ceramico','Cerâmico (sem polaridade)']],'Tipo');inp('capacitancia','Capacidade',fmtF(c.capacitancia).replace(/\s/g,'').replace('µF','u').replace('nF','n').replace('pF','p'),'Ex.: 100u (microfarad), 100n (nanofarad)');inp('tensao_max','Tensão máxima (V)',c.tensao_max);break;
@@ -1614,7 +1612,7 @@ function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall','big'
     <details><summary>Como testar com o multímetro</summary><p>${esc(tx(ty.how,c))}</p></details>
     <label class="q"><span>As tuas notas</span><textarea id="nota" rows="2" placeholder="Ex.: medi 8,7 V na entrada">${esc(t.nota)}</textarea></label>
     <button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>
-    <div class="row"><button class="btn" data-act="rot">Rodar 90°</button><button class="btn danger" data-act="del">Apagar</button></div>`}
+    <div class="row"><button class="btn" data-act="rot">Rodar 90°</button><button class="btn danger" data-act="del">Apagar</button></div>`;if(c.tipo==='resistencia')rcMount()}
 let nextMsg=null;
 function irProximo(){const cur=sel&&sel.k==='c'?sel.id:'',n=TS.next,say=(id,t)=>{sel=id?{k:'c',id}:sel;nextMsg={id:id||cur,t};changed();const m=document.querySelector('#insp .nmsg');if(m)m.scrollIntoView({block:'nearest',behavior:'smooth'})};
   if(n&&n.id!==cur){nextMsg=null;sel={k:'c',id:n.id};changed();$('insp').scrollTop=0;return}
@@ -1860,23 +1858,26 @@ function rcSVG(p){const cols=[BANDAS[p.d1][1],BANDAS[p.d2][1],RC_MULT.find(m=>m[
   <text x="188" y="108" text-anchor="middle" font-size="10" fill="currentColor">×</text><text x="256" y="108" text-anchor="middle" font-size="10" fill="currentColor">±</text></svg>`}
 function rcRow(lab,items,cur,key){return`<div><div class="tag" style="margin-bottom:4px">${lab}</div><div class="rcsw">${items.map(([k,name,col,txt])=>
   `<button data-rc="${key}" data-v="${k}" title="${name} ${txt}" aria-label="${name} ${txt}" aria-pressed="${k===cur}" style="background:${hex(col)};color:${lum(col)>.55?'#15191b':'#fff'}"><span>${txt}</span></button>`).join('')}</div></div>`}
-function rcHTML(){const c=L_('R1'),p=rcParts(c.valor),m=RC_MULT.find(x=>x[0]===p.e),r=sim.comp.R1;
+let rcId='R1';
+const E12=[10,12,15,18,22,27,33,39,47,56,68,82],RVALS=[1,10,100,1000,10000,100000].flatMap(m=>E12.map(v=>v*m)).concat([1e6]);
+function rcHTML(){const c=byId(rcId)||L_('R1'),p=rcParts(c.valor),m=RC_MULT.find(x=>x[0]===p.e),r=sim.comp[c.id];
   return`<div class="rcfig" style="color:var(--mute)">${rcSVG(p)}</div>
-  <label class="f">Valor da resistência<input id="rcval" value="${esc(fmtOhm(c.valor).replace(/\s/g,''))}" inputmode="decimal"><span class="small">Escreve por exemplo 220, 4k7, 10k ou 1M e carrega Enter</span></label>
+  <label class="f">Valores que se vendem (série E12)<select id="rcsel">${RVALS.includes(c.valor)?'':`<option value="" selected>${esc(fmtOhm(c.valor))} (valor fora da lista)</option>`}${RVALS.map(v=>`<option value="${v}" ${v===c.valor?'selected':''}>${esc(fmtOhm(v))} · ${rcParts(v)?bandas(v).slice(0,3).map(b=>b[0]).join(', '):''}</option>`).join('')}</select></label>
+  <label class="f">Ou escreve o valor<input id="rcval" value="${esc(fmtOhm(c.valor).replace(/\s/g,''))}" inputmode="decimal"><span class="small">Escreve por exemplo 220, 4k7, 10k ou 1M e carrega Enter</span></label>
   <p style="border-left:4px solid var(--cur);padding-left:10px"><b>${BANDAS[p.d1][0]}</b> (${p.d1}) · <b>${BANDAS[p.d2][0]}</b> (${p.d2}) · <b>${m[1]}</b> (${m[3]}) · <b>${RC_TOL[rcTol][0]}</b> (${RC_TOL[rcTol][2]})<br>
-  → ${p.d1}${p.d2} ${m[3]} = <b>${fmtOhm(c.valor)}</b> ${RC_TOL[rcTol][2]}<br><span class="small">Com esta R1 passam ${fmtI(r?r.i:0)} no LED.</span></p>
+  → ${p.d1}${p.d2} ${m[3]} = <b>${fmtOhm(c.valor)}</b> ${RC_TOL[rcTol][2]}<br><span class="small">${mode==='aprender'?`Com esta R1 passam ${fmtI(r?r.i:0)} no LED.`:`Passam ${fmtI(r?r.i:0)} por esta resistência.`}</span></p>
   ${rcRow('1.ª risca: primeiro algarismo',BANDAS.map((b,i)=>[i,b[0],b[1],String(i)]),p.d1,'d1')}
   ${rcRow('2.ª risca: segundo algarismo',BANDAS.map((b,i)=>[i,b[0],b[1],String(i)]),p.d2,'d2')}
   ${rcRow('3.ª risca: multiplicador (quantos zeros)',RC_MULT,p.e,'e')}
   ${rcRow('4.ª risca: tolerância (quanto pode variar)',RC_TOL.map((t,i)=>[i,t[0],t[1],t[2]]),rcTol,'t')}
   <p class="small" style="font-size:14px">Lê-se a partir do lado oposto à risca dourada ou prateada (a tolerância, que costuma estar um pouco afastada das outras). Algumas resistências têm 5 riscas: três algarismos, multiplicador e tolerância.</p>`}
-function rcSet(v){if(!(v>0)||v>1e10)return false;L_('R1').valor=v;sim=simular(circ);TS=testState();build();rcRender();return true}
+function rcSet(v){if(!(v>0)||v>1e10)return false;if(mode!=='aprender'){const c=byId(rcId);if(!c)return false;const top=$('insp').scrollTop;edit(()=>{c.valor=v});$('insp').scrollTop=top;return true}L_('R1').valor=v;sim=simular(circ);TS=testState();build();rcRender();return true}
 function rcRender(){const el=document.getElementById('rc');if(!el)return;const fb=$('insp'),top=fb.scrollTop;el.innerHTML=rcHTML();fb.scrollTop=top}
-function rcMount(){const el=document.getElementById('rc');if(!el)return;rcRender();
+function rcMount(){const el=document.getElementById('rc');if(!el)return;rcId=el.dataset.rcid||'R1';rcRender();
   el.addEventListener('click',e=>{const b=e.target.closest('[data-rc]');if(!b)return;const k=b.dataset.rc,v=+b.dataset.v;
-    if(k==='t'){rcTol=v;rcRender();return}const p=rcParts(L_('R1').valor);p[k]=v;
+    if(k==='t'){rcTol=v;rcRender();return}const p=rcParts((byId(rcId)||L_('R1')).valor);p[k]=v;
     if(p.d1===0&&p.d2===0){p.d2=1}rcSet(rcValor(p))});
-  el.addEventListener('change',e=>{if(e.target.id!=='rcval')return;const v=parseNum(e.target.value);if(!rcSet(v)){e.target.setCustomValidity('Valor inválido');e.target.reportValidity()}})}
+  el.addEventListener('change',e=>{if(e.target.id==='rcsel'){if(e.target.value)rcSet(+e.target.value);return}if(e.target.id!=='rcval')return;const v=parseNum(e.target.value);if(!rcSet(v)){e.target.setCustomValidity('Valor inválido');e.target.reportValidity()}})}
 
 /* ---------- simulação no tempo ---------- */
 const IC_PLAY='<svg class="i" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>',IC_PAUSE='<svg class="i" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>';
