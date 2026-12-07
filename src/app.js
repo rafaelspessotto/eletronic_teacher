@@ -532,8 +532,9 @@ function mmInfo(){const m=MM[mmPos],J={com:'COM (ponta preta)',v:'VΩmA (ponta v
   <p><b>Como medir:</b> ${m.como}</p>${m.escala?`<p class="small" style="font-size:14px">${m.escala}</p>`:''}
   ${m.aviso?`<p class="warn">${m.aviso}</p>`:''}${m.aqui?`<p style="border-left:4px solid var(--cur);padding-left:10px">${m.aqui()}</p>`:''}
   <div class="row" style="justify-content:center"><button class="btn" data-mmstep="-1" aria-label="Rodar para a esquerda">◀ Rodar</button><button class="btn" data-mmstep="1" aria-label="Rodar para a direita">Rodar ▶</button></div>`}
-function mmSet(i){mmPos=(i+MM.length)%MM.length;LHL={c:new Set(MM[mmPos].hl),p:new Set()};build();const el=document.getElementById('mm');if(el){el.querySelector('.mmsvg').innerHTML=mmSVG();el.querySelector('.mminfo').innerHTML=mmInfo()}}
+function mmSet(i){mmPos=(i+MM.length)%MM.length;LHL={c:new Set(MM[mmPos].hl),p:new Set()};styleAll();const el=document.getElementById('mm');if(!el)return;const fb=$('insp'),top=fb.scrollTop;el.querySelector('.mmsvg').innerHTML=mmSVG();el.querySelector('.mminfo').innerHTML=mmInfo();fb.scrollTop=top}
 function mmMount(){const el=document.getElementById('mm');if(!el)return;el.innerHTML=`<div class="mmsvg">${mmSVG()}</div><div class="mminfo" style="display:flex;flex-direction:column;gap:10px">${mmInfo()}</div>`;
+  {const inf=el.querySelector('.mminfo'),keep=mmPos;let h=0;for(let k=0;k<MM.length;k++){mmPos=k;inf.innerHTML=mmInfo();h=Math.max(h,inf.offsetHeight)}mmPos=keep;inf.innerHTML=mmInfo();inf.style.minHeight=h+'px'}
   LHL={c:new Set(MM[mmPos].hl),p:new Set()};styleAll();
   let drag=false;const ang=e=>{const svg=el.querySelector('svg'),pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(svg.getScreenCTM().inverse());return Math.atan2(q.y-262,q.x-150)*180/Math.PI};
   el.addEventListener('pointerdown',e=>{const k=e.target.closest('[data-knob]'),g=e.target.closest('[data-mm]');if(g){mmSet(+g.dataset.mm);return}if(k){drag=true;el.setPointerCapture(e.pointerId);e.preventDefault()}});
