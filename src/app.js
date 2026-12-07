@@ -384,7 +384,7 @@ const tx=(s,c)=>s.replace(/\{V\}/g,c.tipo==='fonte'?fmt(c.tensao):'').replace(/\
 let lastSelKey='',renovado=null;
 function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall');FL.style.height='';$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
   $('ftitle').textContent=!sel?(mode==='testar'?'Como testar':'Como editar'):sel.k==='p'?'Pista '+sel.id:`${sel.id} · ${byId(sel.id)?TYPES[byId(sel.id).tipo].nome:''}`;
-  if(!sel){P.innerHTML=mode==='testar'?`<div class="empty"><ol><li>Começa pela fonte de energia: mede se tem tensão.</li><li>Segue o caminho: o componente laranja é o próximo a testar.</li><li>Em cada um, responde: a energia chega? E passa para o outro lado?</li><li>Onde a energia chega mas não passa, encontraste o problema.</li></ol><button class="btn pri" data-act="next">Ir para o próximo a testar</button></div>`:
+  if(!sel){P.innerHTML=mode==='testar'?`<div class="empty"><ol><li>Começa pela fonte de energia: mede se tem tensão.</li><li>Segue o caminho: o componente laranja é o próximo a testar.</li><li>Em cada um, responde: a energia chega? E passa para o outro lado?</li><li>Onde a energia chega mas não passa, encontraste o problema.</li></ol><button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>`:
     `<div class="empty"><ol><li>Escolhe um componente na barra de cima e clica na placa.</li><li>Com “Desenhar pista”, clica num pino, faz os cantos e termina noutro pino.</li><li>Clica num componente para mudar os valores (cores da resistência, cor do LED, tensão da fonte…).</li><li>A corrente e as tensões atualizam-se sozinhas.</li></ol></div>`;return}
   if(sel.k==='p'){const t=circ.pistas.find(p=>p.id===sel.id),ss=sim.segs.filter(s=>s.trace===t.id),i=ss.reduce((m,s)=>Math.max(m,Math.abs(s.i)),0);
     const lig=r=>r?`${esc(r.comp)} · pino ${esc(TYPES[byId(r.comp).tipo].pinos[r.pino])}`:'ponta livre / junção';
@@ -404,15 +404,25 @@ function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall');FL.s
     <div class="q ${!isF&&t.chega!=='sim'?'off':''}"><span>${isF?`A fonte tem tensão (perto de ${fmt(c.tensao)} V)?`:'A corrente passa e sai do outro lado?'}</span><div class="seg" data-q="passa">${segB(t.passa)}</div></div>
     <details open><summary>Como testar com o multímetro</summary><p>${esc(tx(ty.how,c))}</p></details>
     <label class="q"><span>As tuas notas</span><textarea id="nota" rows="3" placeholder="Ex.: medi 8,7 V na entrada">${esc(t.nota)}</textarea></label>
-    <button class="btn pri" data-act="next">Ir para o próximo a testar</button>`}
+    <button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}`}
+let nextMsg=null;
+function irProximo(){const cur=sel&&sel.k==='c'?sel.id:'',n=TS.next,say=(id,t)=>{sel=id?{k:'c',id}:sel;nextMsg={id:id||cur,t};changed();const m=document.querySelector('#insp .nmsg');if(m)m.scrollIntoView({block:'nearest',behavior:'smooth'})};
+  if(n&&n.id!==cur){nextMsg=null;sel={k:'c',id:n.id};changed();$('insp').scrollTop=0;return}
+  if(n){say(n.id,n.tipo==='fonte'?'Este já é o próximo: responde primeiro se a fonte tem tensão (Sim, Não ou Não sei).':'Este já é o próximo a testar: responde primeiro às perguntas acima (a energia chega? e passa?).');return}
+  const st=TS.status,falta=TS.order.find(c=>st[c.id]!=='ok'&&st[c.id]!=='bad'&&c.id!==cur),bad=TS.order.find(c=>st[c.id]==='bad');
+  if(bad&&bad.id===cur){say(cur,`Encontraste o problema: a energia chega ao ${cur} mas não passa. Depois do ${cur} já não há energia, por isso não há próximo. Vê o Diagnóstico; se trocares a peça (ou mudares a resposta), o teste continua.`);return}
+  if(bad&&bad.id!==cur){say(bad.id,`Não dá para continuar a partir daqui: a energia pára em ${bad.id}. Este é o suspeito; vê o Diagnóstico. Para continuar, corrige-o (ou muda as respostas).`);return}
+  if(!falta){say(null,'Já testaste tudo o que dava para testar. Vê o resumo no separador Diagnóstico.');return}
+  say(falta.id,`Não há um próximo “seguro”: a energia ainda não foi confirmada até à entrada de ${falta.id}. Confirma primeiro os componentes antes dele, ou testa-o diretamente se já sabes que a energia lá chega.`)}
+const nmsgH=()=>nextMsg&&nextMsg.id===(sel&&sel.k==='c'?sel.id:'')?`<p class="warn nmsg">${esc(nextMsg.t)}</p>`:'';
 const segB=v=>[['sim','Sim'],['nao','Não'],['','Não sei']].map(([k,l])=>`<button data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join('');
 const insp=$('insp');
 $('ffoot').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.dataset.act==='lprev')lessonGo(lstep-1);if(b.dataset.act==='lnext')lessonGo(lstep+1);$('insp').scrollTop=0});
 insp.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.la!==undefined){lessonAct(+b.dataset.la);return}if(b.dataset.act==='lprev'){lessonGo(lstep-1);return}if(b.dataset.act==='lnext'){lessonGo(lstep+1);return}
-  const g=b.closest('.seg');if(g&&sel){const t=Tw(sel.id),q=g.dataset.q;t[q]=b.dataset.v;if(q==='chega'&&b.dataset.v!=='sim')t.passa='';save();TS=testState();buildFlow();styleAll();renderAll();return}
+  const g=b.closest('.seg');if(g&&sel){nextMsg=null;const t=Tw(sel.id),q=g.dataset.q;t[q]=b.dataset.v;if(q==='chega'&&b.dataset.v!=='sim')t.passa='';save();TS=testState();buildFlow();styleAll();renderAll();return}
   const act=b.dataset.act;
-  if(act==='next'){const n=TS.next;if(n){sel={k:'c',id:n.id};changed()}return}
+  if(act==='next'){irProximo();return}
   if(act==='renovar'){const c=byId(sel.id);renovado=c.id;edit(()=>{delete c.queimado;delete circ.testes[c.id]});if(!byId(renovado).queimado)renovado=null;return}
   if(act==='cut'){const c=byId(sel.id);edit(()=>{cortarPista(c)});return}
   if(act==='del')return apagar();if(act==='rot')return rodar();
