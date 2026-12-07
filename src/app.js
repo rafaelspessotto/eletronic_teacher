@@ -422,7 +422,12 @@ insp.addEventListener('change',e=>{const el=e.target;if(!el.dataset.f||!sel)retu
   if(typeof TYPES[c.tipo].def[k]==='number'){v=(k==='valor'||k==='capacitancia')?parseNum(v):parseFloat(String(v).replace(',','.'));if(!(v>0)){el.setCustomValidity('Valor inválido');el.reportValidity();return}}
   edit(()=>{c[k]=v})});
 insp.addEventListener('input',e=>{if(e.target.id==='nota'&&sel){Tw(sel.id).nota=e.target.value;save();renderJSON()}});
-function renderList(){if(mode==='aprender'){$('listT').textContent='Passos da visita';$('list').innerHTML=STEPS.map((s,i)=>`<button class="chip ${i===lstep?'sel next':i<lstep?'ok':''}" data-step="${i}">${i+1}. ${s.t}</button>`).join('');return}
+const GRUPOS=[[0,'O básico'],[4,'Resistência e Lei de Ohm'],[8,'LEDs e potência'],[10,'Circuitos com ramos'],[12,'Tempo e transístores'],[15,'Ferramentas']];
+const IC_OK='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function renderList(){const L=$('list');L.classList.toggle('steps',mode==='aprender');if(mode==='aprender'){$('listT').textContent=`Passos da visita · ${lstep+1} de ${STEPS.length}`;
+  L.innerHTML=`<div class="sprog"><span style="width:${Math.round(lstep/(STEPS.length-1)*100)}%"></span></div>`+STEPS.map((s,i)=>{const g=GRUPOS.find(x=>x[0]===i),st=i===lstep?'cur':i<lstep?'done':'';
+    return`${g?`<div class="sgrp">${g[1]}</div>`:''}<button class="step ${st}" data-step="${i}" ${i===lstep?'aria-current="step"':''}><span class="sn">${i<lstep?IC_OK:i+1}</span><span class="st">${s.t}</span></button>`}).join('');
+  const c=L.querySelector('.cur');if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest'});return}
   const test=mode==='testar';$('listT').textContent=test?'Ordem de teste':'Componentes';
   const list=test?TS.order:circ.componentes;
   $('list').innerHTML=list.map(c=>`<button class="chip ${test?TS.status[c.id]:''} ${sel&&sel.id===c.id?'sel':''}" data-id="${esc(c.id)}">${esc(c.id)}</button>`).join('')||'<span class="small">Ainda não há componentes.</span>'}
