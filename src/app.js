@@ -224,7 +224,7 @@ function rodar(){const c=byId(sel.id);edit(()=>{c.rot=((c.rot||0)+90)%360;cortar
 let camTo=null,flipTo=0;
 document.querySelectorAll('[data-cam]').forEach(b=>b.addEventListener('click',()=>{camTo=b.dataset.cam==='top'?new THREE.Vector3(0,17.5,.01):new THREE.Vector3(0,11,12.5);ctr.target.set(0,0,0)}));
 $('flip').addEventListener('click',()=>{flipTo=flipTo?0:Math.PI});
-const syncV=()=>{$('tensoes').setAttribute('aria-pressed',String(showV));$('tensoes').title=showV?'Etiquetas de tensão: ligadas (clica para desligar). Com o rato por cima vês sempre a tensão.':'Etiquetas de tensão: desligadas (clica para ligar). Com o rato por cima vês sempre a tensão.'};syncV();
+const syncV=()=>{$('tensoes').setAttribute('aria-checked',String(showV));$('tensoes').closest('label').title=showV?'Etiquetas de tensão: ligadas (clica para desligar). Com o rato por cima vês sempre a tensão.':'Etiquetas de tensão: desligadas (clica para ligar). Com o rato por cima vês sempre a tensão.'};syncV();
 $('tensoes').addEventListener('click',()=>{showV=!showV;try{localStorage.setItem('rastreador-etiquetas',showV?'1':'0')}catch(e){}syncV();build()});
 new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(stage);
 if(stage.clientWidth<500)cam.position.set(0,15,16);
@@ -336,8 +336,8 @@ function fieldsFor(c){const f=[];const sel_=(k,opts,lab)=>f.push(`<label class="
   case'led':sel_('cor',Object.entries(LED_CORES).map(([k,v])=>[k,`${k} (acende a partir de ~${fmt(v.vf)} V)`]),'Cor');break;
   case'diodo':sel_('modelo',Object.entries(DIODOS).map(([k,v])=>[k,`${k}: ${v.desc}, ${fmt(v.vf,2)} V`]),'Modelo');break;
   case'condensador':sel_('variante',[['eletrolitico','Eletrolítico (tem + e −)'],['ceramico','Cerâmico (sem polaridade)']],'Tipo');inp('capacitancia','Capacidade',fmtF(c.capacitancia).replace(/\s/g,'').replace('µF','u').replace('nF','n').replace('pF','p'),'Ex.: 100u (microfarad), 100n (nanofarad)');inp('tensao_max','Tensão máxima (V)',c.tensao_max);break;
-  case'interruptor':f.push(`<button class="btn" data-act="toggle" data-k="ligado">${c.ligado?'Está ligado · desligar':'Está desligado · ligar'}</button>`);break;
-  case'botao':f.push(`<button class="btn" data-act="toggle" data-k="premido">${c.premido?'Carregado · largar':'Solto · carregar'}</button>`);break;
+  case'interruptor':f.push(`<div class="swrow"><button class="sw" role="switch" aria-checked="${!!c.ligado}" aria-label="Interruptor ${esc(c.id)}" data-act="toggle" data-k="ligado"><span class="sw-k"></span></button><span>${c.ligado?'Ligado: a corrente pode passar':'Desligado: o caminho está aberto'}</span></div>`);break;
+  case'botao':f.push(`<div class="swrow"><button class="sw" role="switch" aria-checked="${!!c.premido}" aria-label="Botão ${esc(c.id)} carregado" data-act="toggle" data-k="premido"><span class="sw-k"></span></button><span>${c.premido?'Carregado: o caminho fecha':'Solto: o caminho está aberto'}</span></div>`);break;
   case'fusivel':sel_('corrente',[[.05,'50 mA'],[.1,'100 mA'],[.25,'250 mA'],[.5,'500 mA'],[1,'1 A'],[2,'2 A']],'Corrente máxima');break;
   case'lampada':inp('tensao','Tensão nominal (V)',c.tensao);inp('potencia','Potência (W)',c.potencia);break}
   return f.join('')}
