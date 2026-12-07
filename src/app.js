@@ -186,9 +186,9 @@ function build(){clearBoard();pick=[];comp3d={};trace3d={};traceLbl={};spk3d={};
   for(const c of circ.componentes){const o=makeComp(c,sim.comp[c.id]);comp3d[c.id]=o;pick.push(o.g)}
   for(const t of circ.pistas){const sel_=sel&&sel.k==='p'&&sel.id===t.id;const hlp=mode==='aprender'&&LHL.p.has(t.id);const mat=M(sel_?0xffe08a:hlp?0xffc21a:0xc98a3c,{metalness:.6,roughness:.35});trace3d[t.id]=mat;let best=null,bl=-1;
     for(let i=1;i<t.pontos.length;i++){const a=V3(t.pontos[i-1][0],t.pontos[i-1][1],.012),b=V3(t.pontos[i][0],t.pontos[i][1],.012),d=a.distanceTo(b);if(d<1e-4)continue;
-      const m=new THREE.Mesh(new THREE.BoxGeometry(d+.16,.03,.16),mat);m.position.copy(a).lerp(b,.5);m.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);m.userData.trace=t.id;board.add(m);pick.push(m);
+      const m=new THREE.Mesh(new THREE.BoxGeometry(d+.16,.03,.16),mat);m.position.copy(a).lerp(b,.5);m.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);m.userData.trace=t.id;board.add(m);pick.push(m);const mb=m.clone();mb.position.y=-.178;board.add(mb);
       if(d>bl){bl=d;best=m.position.clone()}}
-    t.pontos.forEach((q,k)=>{const solta=(k===0&&!t.inicio)||(k===t.pontos.length-1&&!t.fim),r=solta?.17:.08;const j=new THREE.Mesh(new THREE.CylinderGeometry(r,r,solta?.05:.035,16),mat);j.position.set(q[0],solta?.02:.014,q[1]);board.add(j)})
+    t.pontos.forEach((q,k)=>{const solta=(k===0&&!t.inicio)||(k===t.pontos.length-1&&!t.fim),r=solta?.17:.08;const j=new THREE.Mesh(new THREE.CylinderGeometry(r,r,solta?.05:.035,16),mat);j.position.set(q[0],solta?.02:.014,q[1]);board.add(j);const jb=j.clone();jb.position.y=-.178;board.add(jb)})
     if(showV&&best){const s=traceLbl[t.id]=sim.tsolta[t.id]?label('solta','rgba(140,147,153,.95)','#fff',.85):label(fmtV(sim.tv[t.id]),'rgba(245,196,0,.95)','#15191b',.85);s.position.copy(best).setY(.42);board.add(s)}}
   buildFlow();buildSmoke();styleAll()}
 /* no modo Testar, um componente só mostra corrente se a energia lhe chega pelo caminho confirmado e ele deixa passar */
@@ -398,8 +398,7 @@ function hintUpdate(){const h=$('hint');
   h.textContent=mode==='aprender'?'Visita guiada: lê a janela, carrega em “Experimenta” e passa o rato pelas pistas. Setas do teclado mudam de passo.':flipTo&&mode==='placa'?'Estás a ver o lado das soldas: só dá para testar e ver. Vira outra vez a placa para editar.':
     tool==='pista'?(drawing?'Clica para fazer cantos (a pista vai a direito, também na diagonal; com Shift faz cantos em ângulo reto). Termina num pino ou noutra pista, ou com duplo clique / Enter. Esc cancela.':'Clica num pino (círculo amarelo) para começar a pista.'):
     PI[tool]?`Clica na placa para pôr: ${PI[tool].label}. Esc cancela.`:'Arrasta componentes da gaveta para a placa (arrasta para mover, R roda, Delete apaga). Para procurar avarias, clica num componente e responde às perguntas.';
-  $('legend').innerHTML=mode==='placa'?'<span><i style="background:var(--off)"></i>Por testar</span><span><i style="background:var(--next)"></i>Testar a seguir</span><span><i style="background:var(--ok)"></i>Passa corrente</span><span><i style="background:var(--bad)"></i>Problema</span><span><i style="background:var(--cur)"></i>Corrente confirmada (a andar)</span><span><i style="background:#ffe680"></i>Pontos parados: há tensão, mas não passa corrente</span>':
-    '<span><i style="background:var(--cur)"></i>Corrente simulada (mais rápida = mais corrente)</span>'}
+  $('legend').innerHTML='';$('legend').hidden=true}
 function renderAll(){renderToolbar();hintUpdate();renderPanel();renderList();renderDiag();renderJSON();tUI()}
 function fieldsFor(c){const f=[];const sel_=(k,opts,lab)=>f.push(`<label class="f">${lab}<select data-f="${k}">${opts.map(([v,t])=>`<option value="${esc(v)}" ${String(c[k])===String(v)?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`);
   const inp=(k,lab,val,hint='')=>f.push(`<label class="f">${lab}<input data-f="${k}" value="${esc(val)}" inputmode="decimal">${hint?`<span class="small">${hint}</span>`:''}</label>`);
