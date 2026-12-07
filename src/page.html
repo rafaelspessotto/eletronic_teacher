@@ -162,6 +162,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .f input,.f select{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px;font-weight:500}
 .chipset{display:flex;flex-wrap:wrap;gap:6px}
 .chipset button{min-height:34px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:600}
+.chipset button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .small{font-size:13px;color:var(--mute);font-weight:400}
 textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:var(--bg);font:16px/1.4 Archivo,sans-serif;padding:10px;resize:vertical}
 .exp{background:var(--bg);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px 10px}
@@ -210,6 +211,8 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
 .diag p{margin:0 0 10px;padding-left:14px;border-left:4px solid var(--off)}
 .diag p.sub{border:0;padding:6px 0 0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .cores{display:flex;flex-wrap:wrap;gap:8px}.cor{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}.cor[aria-pressed=true]{outline:3px solid var(--cur);outline-offset:2px}
+.psec{display:flex;flex-direction:column;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tsec.tfirst{border-top:0;padding-top:0;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .tsec{display:flex;flex-direction:column;gap:12px;padding-top:14px;border-top:1px solid var(--line)}
 .diag p.ok{border-color:var(--ok)}.diag p.bad{border-color:var(--bad)}.diag p.next,.diag p.warn{border-color:var(--next)}
 .jsonp .row{align-items:end}

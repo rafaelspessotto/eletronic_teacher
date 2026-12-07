@@ -162,6 +162,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .f input,.f select{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px;font-weight:500}
 .chipset{display:flex;flex-wrap:wrap;gap:6px}
 .chipset button{min-height:34px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:600}
+.chipset button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .small{font-size:13px;color:var(--mute);font-weight:400}
 textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:var(--bg);font:16px/1.4 Archivo,sans-serif;padding:10px;resize:vertical}
 .exp{background:var(--bg);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px 10px}
@@ -210,6 +211,8 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
 .diag p{margin:0 0 10px;padding-left:14px;border-left:4px solid var(--off)}
 .diag p.sub{border:0;padding:6px 0 0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .cores{display:flex;flex-wrap:wrap;gap:8px}.cor{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}.cor[aria-pressed=true]{outline:3px solid var(--cur);outline-offset:2px}
+.psec{display:flex;flex-direction:column;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tsec.tfirst{border-top:0;padding-top:0;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .tsec{display:flex;flex-direction:column;gap:12px;padding-top:14px;border-top:1px solid var(--line)}
 .diag p.ok{border-color:var(--ok)}.diag p.bad{border-color:var(--bad)}.diag p.next,.diag p.warn{border-color:var(--next)}
 .jsonp .row{align-items:end}
@@ -1347,7 +1350,7 @@ function makeComp(c,r){const g=new THREE.Group(),h=TYPES[c.tipo].half;g.position
   return{g,halo,lit}}
 let spk3d={},mot3d={};
 function build(){clearBoard();pick=[];comp3d={};trace3d={};traceLbl={};spk3d={};mot3d={};
-  pcb.scale.set(circ.placa.largura,1,circ.placa.altura);
+  pcb.scale.set(circ.placa.largura,1,circ.placa.altura);{const d=circ.placa.largura+'x'+circ.placa.altura;if(d!==lastDims){const first=!lastDims;lastDims=d;if(!first||camF()>1.05)fitCam(false)}}
   for(const c of circ.componentes){const o=makeComp(c,sim.comp[c.id]);comp3d[c.id]=o;pick.push(o.g)}
   for(const t of circ.pistas){const sel_=sel&&sel.k==='p'&&sel.id===t.id;const hlp=mode==='aprender'&&LHL.p.has(t.id);const mat=M(sel_?0xffe08a:hlp?0xffc21a:0xc98a3c,{metalness:.6,roughness:.35});trace3d[t.id]=mat;let best=null,bl=-1;
     for(let i=1;i<t.pontos.length;i++){const a=V3(t.pontos[i-1][0],t.pontos[i-1][1],.012),b=V3(t.pontos[i][0],t.pontos[i][1],.012),d=a.distanceTo(b);if(d<1e-4)continue;
@@ -1449,7 +1452,9 @@ function rodar(){const c=byId(sel.id);edit(()=>{c.rot=((c.rot||0)+90)%360;cortar
 
 /* vistas */
 let camTo=null,flipTo=0;
-document.querySelectorAll('[data-cam]').forEach(b=>b.addEventListener('click',()=>{camTo=b.dataset.cam==='top'?new THREE.Vector3(0,17.5,.01):new THREE.Vector3(0,11,12.5);ctr.target.set(0,0,0)}));
+const camF=()=>Math.max(circ.placa.largura/12.4,circ.placa.altura/7.4,.6);let lastDims='';
+function fitCam(top){const f=camF();ctr.maxDistance=40*Math.max(1,f);camTo=top?new THREE.Vector3(0,17.5*f,.01):new THREE.Vector3(0,11*f,12.5*f);ctr.target.set(0,0,0)}
+document.querySelectorAll('[data-cam]').forEach(b=>b.addEventListener('click',()=>fitCam(b.dataset.cam==='top')));
 $('flip').addEventListener('click',()=>{flipTo=flipTo?0:Math.PI;if(flipTo){drawing=null;setTool('sel')}hintUpdate()});
 const syncV=()=>{$('tensoes').setAttribute('aria-pressed',String(showV));$('tensoes').title=showV?'Etiquetas de tensão: ligadas (clica para desligar). Com o rato por cima vês sempre a tensão.':'Etiquetas de tensão: desligadas (clica para ligar). Com o rato por cima vês sempre a tensão.'};syncV();
 $('tensoes').addEventListener('click',()=>{showV=!showV;try{localStorage.setItem('rastreador-etiquetas',showV?'1':'0')}catch(e){}syncV();build()});
@@ -1608,7 +1613,7 @@ function renderPanel(){const P=$('insp'),k=mode+'|'+(sel?sel.k+sel.id:'')+'|'+(m
 function renderPanel0(){const P=$('insp');FL.classList.remove('wide','tall','big');FL.style.height='';clampFloat();$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
   $('ftitle').textContent=!sel?'Como usar a placa':sel.k==='p'?'Pista '+sel.id:`${sel.id} · ${byId(sel.id)?TYPES[byId(sel.id).tipo].nome:''}`;
   if(!sel){P.innerHTML=`<div class="empty"><div class="tag">Montar</div><ol><li>Arrasta componentes da gaveta (à direita) para a placa; com “Pista” ligas os pinos.</li><li>Clica num componente para mudar os valores, rodá-lo ou apagá-lo.</li></ol>
-    <div class="tag">Testar (procurar avarias)</div><ol><li>Começa pela fonte de energia: mede se tem tensão.</li><li>Segue o caminho: o componente laranja é o próximo a testar.</li><li>Em cada um, responde: a energia chega? E passa para o outro lado?</li><li>Onde a energia chega mas não passa, encontraste o problema.</li></ol><button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>`;return}
+    <div class="tag">Testar (procurar avarias)</div><ol><li>Começa pela fonte de energia: mede se tem tensão.</li><li>Segue o caminho: o componente laranja é o próximo a testar.</li><li>Em cada um, responde: a energia chega? E passa para o outro lado?</li><li>Onde a energia chega mas não passa, encontraste o problema.</li></ol><button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>${placaHTML()}`;return}
   if(sel.k==='p'){const t=circ.pistas.find(p=>p.id===sel.id),ss=sim.segs.filter(s=>s.trace===t.id),i=ss.reduce((m,s)=>Math.max(m,Math.abs(s.i)),0);
     const lig=r=>r?`${esc(r.comp)} · pino ${esc(TYPES[byId(r.comp).tipo].pinos[r.pino])}`:'ponta livre / junção';
     P.innerHTML=`<div><div class="tag">Pista</div></div><p>Um caminho de cobre: tudo o que está ligado a ela tem a mesma tensão.${sim.tsolta[t.id]?' Está solta: não tem caminho até ao − da fonte (há algo aberto pelo meio), por isso não tem uma tensão definida e não passa corrente.':''}</p>
@@ -1617,15 +1622,22 @@ function renderPanel0(){const P=$('insp');FL.classList.remove('wide','tall','big
   const c=byId(sel.id),r=sim.comp[c.id],ty=TYPES[c.tipo],t=T(c.id);
   const warns=r.warn.map(w=>`<p class="warn">${esc(w)}</p>`).join('')+(c.queimado?'<p class="small" style="margin:0">Na vida real, uma peça queimada fica estragada e tem de ser trocada por uma nova. Aqui volta a funcionar assim que deixar de haver o que a queimou, para poderes experimentar valores.</p>':'')+(r.bypass?'<button class="btn pri" data-act="cut">Pôr em série (cortar a pista entre as pernas)</button>':'');
   const isF=c.tipo==='fonte';
-  P.innerHTML=`<div><div class="tag">${esc(ty.nome)} · arrasta na placa para mover</div></div><p>${esc(tx(ty.desc,c))}</p>${fieldsFor(c)}
-    <div><div class="tag" style="margin-bottom:6px">Valores esperados (em relação ao − da fonte)</div><div id="rdo">${readout(c)}</div></div>${['condensador','microfone','altifalante','motor'].includes(c.tipo)?tCtl():''}${warns}
-    <div class="tsec"><div class="tag">Testar ${esc(c.id)}</div>
+  P.innerHTML=`<div class="tsec tfirst"><div class="tag">Testar ${esc(c.id)}</div>
     ${isF?'':`<div class="qrow"><span>A energia chega à entrada?</span>${qSw('chega',t.chega)}</div>`}
     <div class="qrow ${!isF&&t.chega!=='sim'?'off':''}"><span>${isF?`A fonte tem tensão (perto de ${fmt(c.tensao)} V)?`:'A corrente passa e sai do outro lado?'}</span>${qSw('passa',t.passa)}</div>${isF?'':`<p class="small" style="margin:-6px 0 0;visibility:${t.chega!=='sim'?'visible':'hidden'}">Responde primeiro à de cima: só dá para saber se passa depois de a energia chegar.</p>`}
-    <details><summary>Como testar com o multímetro</summary><p>${esc(tx(ty.how,c))}</p></details>
-    <label class="q"><span>As tuas notas</span><textarea id="nota" rows="2" placeholder="Ex.: medi 8,7 V na entrada">${esc(t.nota)}</textarea></label>
     <button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>
+    <div><div class="tag">${esc(ty.nome)} · arrasta na placa para mover</div></div><p>${esc(tx(ty.desc,c))}</p>${fieldsFor(c)}
+    <div><div class="tag" style="margin-bottom:6px">Valores esperados (em relação ao − da fonte)</div><div id="rdo">${readout(c)}</div></div>${['condensador','microfone','altifalante','motor'].includes(c.tipo)?tCtl():''}${warns}
+    <div class="tsec">    <details><summary>Como testar com o multímetro</summary><p>${esc(tx(ty.how,c))}</p></details>
+    <label class="q"><span>As tuas notas</span><textarea id="nota" rows="2" placeholder="Ex.: medi 8,7 V na entrada">${esc(t.nota)}</textarea></label>
+</div>
     <div class="row"><button class="btn" data-act="rot">Rodar 90°</button><button class="btn danger" data-act="del">Apagar</button></div>`;if(c.tipo==='resistencia')rcMount()}
+const PLACAS=[[12.4,7.4,'Pequena'],[18,11,'Média'],[24,15,'Grande'],[32,20,'Enorme']];
+function placaHTML(){const L=circ.placa.largura,A=circ.placa.altura,fora=circ.componentes.filter(c=>Math.abs(c.x)>L/2-.2||Math.abs(c.y)>A/2-.2).map(c=>c.id);
+  return`<div class="psec"><div class="tag">Tamanho da placa</div><div class="chipset">${PLACAS.map(([w,h,n])=>`<button data-placa="${w}x${h}" aria-pressed="${w===L&&h===A}">${n} · ${fmt(w)}×${fmt(h)}</button>`).join('')}</div>
+  <div class="row2"><label class="f">Largura<input type="number" id="plw" min="6" max="60" step="0.5" value="${L}"></label><label class="f">Altura<input type="number" id="plh" min="4" max="40" step="0.5" value="${A}"></label></div>
+  ${fora.length?`<p class="warn">Fora da placa: ${esc(fora.join(', '))}. Arrasta-os para dentro ou aumenta a placa.</p>`:''}</div>`}
+function setPlaca(w,h){w=Math.max(6,Math.min(60,+w||12.4));h=Math.max(4,Math.min(40,+h||7.4));edit(()=>{circ.placa.largura=w;circ.placa.altura=h})}
 let nextMsg=null;
 function irProximo(){const cur=sel&&sel.k==='c'?sel.id:'',n=TS.next,say=(id,t)=>{sel=id?{k:'c',id}:sel;nextMsg={id:id||cur,t};changed();const m=document.querySelector('#insp .nmsg');if(m)m.scrollIntoView({block:'nearest',behavior:'smooth'})};
   if(n&&n.id!==cur){nextMsg=null;sel={k:'c',id:n.id};changed();$('insp').scrollTop=0;return}
@@ -1649,11 +1661,12 @@ insp.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
   if(act==='cut'){const c=byId(sel.id);edit(()=>{cortarPista(c)});return}
   if(act==='del')return apagar();if(act==='rot')return rodar();
   if(act==='fcor'){const c=byId(sel.id);edit(()=>{c.cor=b.dataset.v});return}
+  if(b.dataset.placa){const [w,h]=b.dataset.placa.split('x');setPlaca(w,h);return}
   if(act==='som'){soundOn=!soundOn;if(soundOn)audio();else sndSilence();renderPanel();return}
   if(act==='micreal'){const c=byId(sel.id);if(!c.real){micStart().then(ok=>{if(ok){micErr='';edit(()=>{c.real=true})}else renderPanel()})}else edit(()=>{c.real=false});return}
   if(act==='toggle'){const c=byId(sel.id);edit(()=>{c[b.dataset.k]=!c[b.dataset.k]});return}
   if(b.dataset.set){const c=byId(sel.id);edit(()=>{c[b.dataset.set]=parseFloat(b.dataset.v)})}});
-insp.addEventListener('change',e=>{const el=e.target;if(el.id==='nota'){build();return}if(el.dataset.r){rSnap=false;changed();return}if(!el.dataset.f||!sel)return;const c=byId(sel.id),k=el.dataset.f;let v=el.value;
+insp.addEventListener('change',e=>{const el=e.target;if(el.id==='plw'||el.id==='plh'){setPlaca($('plw').value,$('plh').value);return}if(el.id==='nota'){build();return}if(el.dataset.r){rSnap=false;changed();return}if(!el.dataset.f||!sel)return;const c=byId(sel.id),k=el.dataset.f;let v=el.value;
   if(typeof TYPES[c.tipo].def[k]==='number'){v=(k==='valor'||k==='capacitancia')?parseNum(v):parseFloat(String(v).replace(',','.'));if(!(v>0)){el.setCustomValidity('Valor inválido');el.reportValidity();return}}
   edit(()=>{c[k]=v})});
 let rSnap=false;
