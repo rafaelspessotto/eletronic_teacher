@@ -32,7 +32,7 @@ Na página, a secção "O circuito em JSON" permite descarregar, copiar, abrir e
 | `index.html` | A página pronta a abrir. É gerada; não a edites à mão |
 | `src/page.html` | HTML e CSS da página, com os marcadores onde o código é inserido |
 | `src/motor.js` | Tipos de componentes, leitura do JSON e simulador elétrico (análise nodal em corrente contínua) |
-| `src/app.js` | Cena 3D (Three.js), editor, modos Testar e Aprender, multímetro e gravação |
+| `src/app.js` | Cena 3D (Three.js), modos Placa e Aprender, multímetro, som e gravação |
 | `exemplos/` | Circuitos de exemplo; o pisca-pisca também é usado no modo Aprender |
 | `build.py` | Junta tudo no `index.html` |
 
