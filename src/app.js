@@ -15,7 +15,7 @@ let AC=null,master=null,osc=null,og=null,soundOn=true,spkS={},micLvl={},micErr='
 let sigCirc=null,sigs={};const sigOf=c=>{const o={...c};delete o.queimado;if(c.tipo==='fio')delete o.cor;return JSON.stringify(o)};
 function limparRespostas(){if(sigCirc!==circ){sigCirc=circ;sigs={};for(const c of circ.componentes)sigs[c.id]=sigOf(c);return}
   const n={};for(const c of circ.componentes){const g=sigOf(c);n[c.id]=g;if(sigs[c.id]!==undefined&&sigs[c.id]!==g&&circ.testes&&circ.testes[c.id]){const t=circ.testes[c.id];if(t.chega||t.passa){t.chega='';t.passa=''}}}sigs=n}
-function changed(){sincronizar(circ);if(mode!=='aprender')limparRespostas();for(const c of circ.componentes)if(c.tipo!=='fio'&&npins(c)===2)cortarPista(c);sincronizar(circ);if(sel&&!(sel.k==='c'?byId(sel.id):circ.pistas.some(p=>p.id===sel.id)))sel=null;const so=()=>tState.t>0?{dt:DT,vc:tState.vc,st:tState.st,t:tState.t,mic:micLvl}:{};sim=simular(circ,so());for(let k=0;k<8;k++){const q=circ.componentes.filter(c=>sim.comp[c.id]&&sim.comp[c.id].queima);if(!q.length)break;q.forEach(c=>{c.queimado=true});sim=simular(circ,so())}TS=testState();save();build();renderAll()}
+function changed(){sincronizar(circ);if(mode!=='aprender')limparRespostas();for(const c of circ.componentes)if(c.tipo!=='fio'&&npins(c)===2)cortarPista(c);sincronizar(circ);if(sel&&!(sel.k==='c'?byId(sel.id):circ.pistas.some(p=>p.id===sel.id)))sel=null;for(const c of circ.componentes)delete c.queimado;const so=()=>tState.t>0?{dt:DT,vc:tState.vc,st:tState.st,t:tState.t,mic:micLvl}:{};sim=simular(circ,so());for(let k=0;k<8;k++){const q=circ.componentes.filter(c=>sim.comp[c.id]&&sim.comp[c.id].queima);if(!q.length)break;q.forEach(c=>{c.queimado=true});sim=simular(circ,so())}TS=testState();save();build();renderAll()}
 function doUndo(){if(mode==='aprender'||!undo.length)return;circ=normalizar(JSON.parse(undo.pop())).circ;changed()}
 
 /* ---------- lógica de teste ---------- */
@@ -436,7 +436,7 @@ function readout(c){const r=sim.comp[c.id],cells=[];
   else{const ip=inPin(c),vv=k=>r.solto[k]?'solta':fmtV(k?r.vb:r.va);cells.push(['Entrada',vv(ip)],['Saída',vv(1-ip)],['Corrente',fmtI(r.i)]);if(c.tipo==='resistencia'||c.tipo==='lampada')cells.push(['Potência',fmt(r.p,3)+' W']);if(c.tipo==='condensador')cells.push(['Carregado com',fmtV(Math.abs(r.carga))])}
   return`<div class="exp">${cells.map(([a,b])=>`<div>${a}<strong>${esc(b)}</strong></div>`).join('')}</div>`}
 const tx=(s,c)=>s.replace(/\{Z\}/g,c.tipo==='altifalante'?fmt(c.impedancia):'').replace(/\{V\}/g,c.tipo==='fonte'?fmt(c.tensao):'').replace(/\{VF\}/g,fmt(vfOf(c),2));
-let lastSelKey='',renovado=null;
+let lastSelKey='';
 function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall','big');FL.style.height='';clampFloat();$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
   $('ftitle').textContent=!sel?'Como usar a placa':sel.k==='p'?'Pista '+sel.id:`${sel.id} · ${byId(sel.id)?TYPES[byId(sel.id).tipo].nome:''}`;
   if(!sel){P.innerHTML=`<div class="empty"><div class="tag">Montar</div><ol><li>Arrasta componentes da gaveta (à direita) para a placa; com “Pista” ligas os pinos.</li><li>Clica num componente para mudar os valores, rodá-lo ou apagá-lo.</li></ol>
@@ -447,7 +447,7 @@ function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall','big'
       <div class="exp"><div>Tensão<strong>${sim.tsolta[t.id]?'solta':fmtV(sim.tv[t.id])}</strong></div><div>Corrente<strong>${fmtI(i)}</strong></div></div>
       <p class="small">Começa em: ${lig(t.inicio)}<br>Acaba em: ${lig(t.fim)}</p>${mode==='placa'?'<div class="row"><button class="btn danger" data-act="del">Apagar pista</button></div>':''}`;return}
   const c=byId(sel.id),r=sim.comp[c.id],ty=TYPES[c.tipo],t=T(c.id);
-  const warns=r.warn.map(w=>`<p class="warn">${esc(w)}</p>`).join('')+(c.queimado?`${renovado===c.id?'<p class="warn" style="background:color-mix(in srgb,var(--bad) 18%,transparent)">Voltou a queimar logo a seguir: a causa ainda lá está. Corrige-a primeiro e depois renova outra vez.</p>':''}<button class="btn pri" data-act="renovar">Renovar componente (trocar por um novo)</button>`:'')+(r.bypass?'<button class="btn pri" data-act="cut">Pôr em série (cortar a pista entre as pernas)</button>':'');
+  const warns=r.warn.map(w=>`<p class="warn">${esc(w)}</p>`).join('')+(c.queimado?'<p class="small" style="margin:0">Na vida real, uma peça queimada fica estragada e tem de ser trocada por uma nova. Aqui volta a funcionar assim que deixar de haver o que a queimou, para poderes experimentar valores.</p>':'')+(r.bypass?'<button class="btn pri" data-act="cut">Pôr em série (cortar a pista entre as pernas)</button>':'');
   const isF=c.tipo==='fonte';
   P.innerHTML=`<div><div class="tag">${esc(ty.nome)} · arrasta na placa para mover</div></div><p>${esc(tx(ty.desc,c))}</p>${fieldsFor(c)}
     <div><div class="tag" style="margin-bottom:6px">Valores esperados (em relação ao − da fonte)</div><div id="rdo">${readout(c)}</div></div>${['condensador','microfone','altifalante','motor'].includes(c.tipo)?tCtl():''}${warns}
@@ -476,7 +476,6 @@ insp.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
   const g=b.closest('.seg');if(g&&sel){nextMsg=null;const t=Tw(sel.id),q=g.dataset.q;t[q]=b.dataset.v;if(q==='chega'&&b.dataset.v!=='sim')t.passa='';save();TS=testState();buildFlow();styleAll();renderAll();return}
   const act=b.dataset.act;
   if(act==='next'){irProximo();return}
-  if(act==='renovar'){const c=byId(sel.id);renovado=c.id;edit(()=>{delete c.queimado;delete circ.testes[c.id]});if(!byId(renovado).queimado)renovado=null;return}
   if(act==='cut'){const c=byId(sel.id);edit(()=>{cortarPista(c)});return}
   if(act==='del')return apagar();if(act==='rot')return rodar();
   if(act==='fcor'){const c=byId(sel.id);edit(()=>{c.cor=b.dataset.v});return}
@@ -574,8 +573,8 @@ const STEPS=[
   h:'As três coisas estão ligadas por uma regra simples, a <b>Lei de Ohm</b>:<br><b>Corrente = Tensão ÷ Resistência</b> (I = V ÷ R).<br><br>Na R1: <b>{VR:R1} ÷ {R:R1} = {I:R1}</b>.<br><br>Mais tensão, mais corrente; mais resistência, menos corrente. Experimenta os botões e confirma a conta.'},
  {t:'O LED só conduz num sentido',hl:{c:['LED1'],p:['P3','P4']},acts:[['Virar o LED ao contrário',virarLED],['Fonte de 1,5 V',setV(1.5)],['Fonte de 9 V',setV(9)]],
   h:'Um LED é um <b>díodo</b>: só deixa passar corrente do <b>ânodo</b> (+, a perna comprida) para o <b>cátodo</b> (−). E precisa de uma tensão mínima para acender: uns 1,8 V no vermelho.<br><br>Agora o LED recebe <b>{VR:LED1}</b> e passam <b>{I:LED1}</b>.<br><br>Vira-o ao contrário: a corrente pára. Depois volta a virá-lo e experimenta uma fonte de 1,5 V, que não chega para ele acender.'},
- {t:'Potência: watts (W)',hl:{c:['R1'],p:[]},acts:[['Fonte de 9 V (e R1 nova)',()=>{setV(9)();delete L_('R1').queimado}],['Fonte de 15 V',setV(15)],['Fonte de 24 V',setV(24)]],
-  h:'A <b>potência</b> é quanta energia um componente gasta por segundo. Quase toda vira calor (ou luz, no LED). Mede-se em <b>watts</b> (W):<br><b>Potência = Tensão × Corrente</b> (P = V × I).<br><br>A R1 gasta <b>{VR:R1} × {I:R1} = {P:R1}</b>.<br><br>Uma resistência comum aguenta 0,25 W. Com 15 V passa disso e começa a <b>aquecer</b> (sai fumo). Com 24 V gasta mais do dobro e <b>queima</b>: abre o circuito e a corrente pára. Experimenta os três botões.'},
+ {t:'Potência: watts (W)',hl:{c:['R1'],p:[]},acts:[['Fonte de 9 V',setV(9)],['Fonte de 15 V',setV(15)],['Fonte de 24 V',setV(24)]],
+  h:'A <b>potência</b> é quanta energia um componente gasta por segundo. Quase toda vira calor (ou luz, no LED). Mede-se em <b>watts</b> (W):<br><b>Potência = Tensão × Corrente</b> (P = V × I).<br><br>A R1 gasta <b>{VR:R1} × {I:R1} = {P:R1}</b>.<br><br>Uma resistência comum aguenta 0,25 W. Com 15 V passa disso e começa a <b>aquecer</b> (sai fumo). Com 24 V gasta mais do dobro e <b>queima</b>: abre o circuito e a corrente pára. Experimenta os três botões; ao voltar aos 9 V, a R1 volta a funcionar.'},
  {t:'Em paralelo: dois caminhos',setup:addParalelo,hl:{c:['V1','R1','LED1','R2','LED2'],p:['P5','P6','P7']},
   h:'Juntei um segundo ramo: a R2 (1 kΩ) e um LED verde. Agora a corrente tem <b>dois caminhos</b> e divide-se:<br>• ramo de cima: <b>{I:R1}</b><br>• ramo de baixo: <b>{I:R2}</b><br><br>A fonte dá a <b>soma</b> dos dois: <b>{I:V1}</b>.<br><br>Os dois ramos recebem a mesma tensão da fonte. Como a R2 é maior, passa menos corrente por ela e o LED verde brilha menos.'},
  {t:'Onde pôr o interruptor?',setup:addParalelo,hl:{c:['SW1','SW2'],p:[]},

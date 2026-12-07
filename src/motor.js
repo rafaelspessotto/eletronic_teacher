@@ -156,13 +156,13 @@ function simular(circ,opt={}){
   for(const c of C){if(c.tipo==='pot'){const [a,wp,b]=pins[c.id],[ra,rb]=potR(c),w=[],va=V[a]||0,vw=V[wp]||0,vb=V[b]||0,ia=c.queimado?0:(va-vw)/ra,ib=c.queimado?0:(vw-vb)/rb;
       const r={va,vb,vw,i:ia,ia,ib,ra,rb,v:[va,vw,vb],nets:[find(a),find(b)],nets3:[find(a),find(wp),find(b)],nodes:[a,b],on:true,warn:w,p:ia*ia*ra+ib*ib*rb,solto:[solto(a),solto(b)]};
       if(r.p>c.potencia)w.push(`Dissipa ${fmt(r.p,2)} W, acima dos ${fmt(c.potencia,2)} W que aguenta. Cuidado com o cursor perto de uma ponta: a resistência que sobra fica muito pequena e passa muita corrente.`);
-      r.queima=!c.queimado&&r.p>2*c.potencia;if(c.queimado){w.length=0;w.push('Queimado: dissipou demasiada potência. Põe uma resistência fixa em série com ele para limitar a corrente, antes de o renovar.')}
+      r.queima=!c.queimado&&r.p>2*c.potencia;if(c.queimado){w.length=0;w.push('Queimado: dissipou demasiada potência. Põe uma resistência fixa em série com ele (ou afasta o cursor da ponta) e ele volta a funcionar sozinho.')}
       comp[c.id]=r;avisos.push(...w.map(t=>[c.id,t]));continue}
     if(c.tipo==='npn'){const s=st[c.id],[e,b,k]=pins[c.id],w=[],ic=c.queimado?0:icOf(c),vc=V[k]||0,ve=V[e]||0,vbb=V[b]||0;
       const r={va:vc,vb:ve,i:ic,ib:s.on?s.ib:0,v:[ve,vbb,vc],nets:[find(k),find(e)],nets3:[find(e),find(b),find(k)],nodes:[k,e],on:s.on,warn:w,p:Math.max(0,(vc-ve)*ic),
         solto:[solto(k),solto(e)],modo:c.queimado?'queimado':!s.on||s.ib<1e-9?'corte':s.sat?'saturação':'ativo'};
       if(ic>.1)w.push(`Passam ${fmtI(ic)} pelo coletor, acima dos 100 mA que um transístor pequeno (BC547) aguenta. Põe uma resistência maior no coletor.`);
-      r.queima=!c.queimado&&ic>.2;if(c.queimado){w.length=0;w.push('Queimado: passou demasiada corrente pelo coletor. Corrige a causa antes de o renovar.')}
+      r.queima=!c.queimado&&ic>.2;if(c.queimado){w.length=0;w.push('Queimado: passou demasiada corrente pelo coletor. Diminui a corrente (resistência maior no coletor ou na base) e ele volta a funcionar sozinho.')}
       comp[c.id]=r;avisos.push(...w.map(t=>[c.id,t]));continue}
     const [a,b]=pins[c.id],i=a===b?0:cur(c),va=V[a]||0,vb=V[b]||0,w=[],s=st[c.id];
     const r={va,vb,i,nets:[find(a),find(b)],nodes:[a,b],on:s.on,blown:s.blown,warn:w,p:0,solto:[solto(a),solto(b)]};const fl=r.solto[0]||r.solto[1];
@@ -189,11 +189,11 @@ function simular(circ,opt={}){
       if(!fl&&Math.abs(dv)>c.tensao_max)w.push(`Tem ${fmtV(Math.abs(dv))} aos terminais, acima dos ${fmt(c.tensao_max)} V que aguenta. Usa um condensador de tensão maior.`);
     }
     r.queima=!c.queimado&&((c.tipo==='fusivel'&&s.blown)||(c.tipo==='led'&&i>.05)||(c.tipo==='resistencia'&&r.p>2*c.potencia)||(c.tipo==='altifalante'&&r.p>2*c.potencia)||(c.tipo==='motor'&&r.queimaM));
-    if(c.queimado){w.length=0;w.push(({fusivel:`Queimado: o circuito pediu mais do que ${fmtI(c.corrente)}. Quase sempre é um curto-circuito (uma pista ou fio que liga o lado do + diretamente ao lado do −). Corrige a causa e depois renova o fusível.`,
-      led:'Queimado: passou demasiada corrente. Põe uma resistência maior em série (ou uma fonte mais baixa) antes de o renovar.',
-      motor:'Queimado: a bobina aqueceu de mais (tensão a mais ou motor travado muito tempo). Corrige a causa antes de o renovar.',
-      altifalante:'Queimado: a bobina aqueceu de mais e abriu. Usa menos tensão ou uma resistência em série antes de o renovar.',
-      resistencia:`Queimada: teve de dissipar muito mais do que os ${fmt(c.potencia,2)} W que aguenta. Usa uma resistência de mais potência ou de mais ohms antes de a renovar.`})[c.tipo]||'Queimado.')}
+    if(c.queimado){w.length=0;w.push(({fusivel:`Queimado: o circuito pediu mais do que ${fmtI(c.corrente)}. Quase sempre é um curto-circuito (uma pista ou fio que liga o lado do + diretamente ao lado do −). Corrige o curto e o fusível volta a funcionar sozinho.`,
+      led:'Queimado: passou demasiada corrente. Põe uma resistência maior em série (ou uma fonte mais baixa) e ele volta a acender sozinho.',
+      motor:'Queimado: a bobina aqueceu de mais (tensão a mais ou motor travado muito tempo). Baixa a tensão ou destrava o eixo e ele volta a funcionar sozinho.',
+      altifalante:'Queimado: a bobina aqueceu de mais e abriu. Usa menos tensão ou uma resistência em série e ele volta a funcionar sozinho.',
+      resistencia:`Queimada: teve de dissipar muito mais do que os ${fmt(c.potencia,2)} W que aguenta. Escolhe mais ohms, mais potência (W) ou menos tensão e ela volta a funcionar sozinha.`})[c.tipo]||'Queimado.')}
     comp[c.id]=r;avisos.push(...w.map(t=>[c.id,t]))}
   const tv={},tsolta={};for(const t of circ.pistas){const q=t.pontos[0];const n=map.get(key(q[0],q[1]));tv[t.id]=n===undefined?0:V[n];tsolta[t.id]=n===undefined||solto(n)}
   const stOut={};for(const c of C)stOut[c.id]={on:st[c.id].on,ib:st[c.id].ib,sat:st[c.id].sat};
