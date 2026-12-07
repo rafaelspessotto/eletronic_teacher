@@ -108,6 +108,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .float[hidden]{display:none}
 .ffoot{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}.ffoot[hidden],.float.min .ffoot{display:none}
 .float.wide{width:min(410px,calc(100% - 24px))}
+.float.big{width:min(820px,calc(100% - 24px))}
+@media (min-width:900px){.float.big #mm{display:grid;grid-template-columns:minmax(240px,300px) 1fr;gap:20px;align-items:start}.float.big #mm .mmsvg{position:sticky;top:0}}
 .fh{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 14px;border-bottom:1px solid var(--line);cursor:grab;touch-action:none;user-select:none}
 .fh span{flex:1;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fh button{width:36px;height:36px;border:0;border-radius:8px;background:transparent;display:grid;place-items:center}
@@ -940,7 +942,7 @@ function readout(c){const r=sim.comp[c.id],cells=[];
   return`<div class="exp">${cells.map(([a,b])=>`<div>${a}<strong>${esc(b)}</strong></div>`).join('')}</div>`}
 const tx=(s,c)=>s.replace(/\{Z\}/g,c.tipo==='altifalante'?fmt(c.impedancia):'').replace(/\{V\}/g,c.tipo==='fonte'?fmt(c.tensao):'').replace(/\{VF\}/g,fmt(vfOf(c),2));
 let lastSelKey='',renovado=null;
-function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall');FL.style.height='';$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
+function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall','big');FL.style.height='';$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
   $('ftitle').textContent=!sel?(mode==='testar'?'Como testar':'Como editar'):sel.k==='p'?'Pista '+sel.id:`${sel.id} · ${byId(sel.id)?TYPES[byId(sel.id).tipo].nome:''}`;
   if(!sel){P.innerHTML=mode==='testar'?`<div class="empty"><ol><li>Começa pela fonte de energia: mede se tem tensão.</li><li>Segue o caminho: o componente laranja é o próximo a testar.</li><li>Em cada um, responde: a energia chega? E passa para o outro lado?</li><li>Onde a energia chega mas não passa, encontraste o problema.</li></ol><button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>`:
     `<div class="empty"><ol><li>Escolhe um componente na barra de cima e clica na placa.</li><li>Com “Desenhar pista”, clica num pino, faz os cantos e termina noutro pino.</li><li>Clica num componente para mudar os valores (cores da resistência, cor do LED, tensão da fonte…).</li><li>A corrente e as tensões atualizam-se sozinhas.</li></ol></div>`;return}
@@ -1098,6 +1100,7 @@ const STEPS=[
   h:'Já conheces o essencial:<br>• <b>Tensão</b> (V, volts): a força que empurra.<br>• <b>Corrente</b> (A, amperes): o que passa.<br>• <b>Resistência</b> (Ω, ohms): o que trava.<br>• <b>Potência</b> (W, watts): o que se gasta.<br><br>E as duas contas: <b>I = V ÷ R</b> e <b>P = V × I</b>.<br><br>Podes levar este circuito para o modo Editar e experimentar à vontade, ou voltar ao teu circuito.'}
 ];
 function lessonGo(i){lstep=Math.max(0,Math.min(STEPS.length-1,i));const s=STEPS[lstep],c=JSON.parse(JSON.stringify(LBASE));if(s.setup)s.setup(c);
+  if(flState.hidden||flState.min){flState.hidden=false;flState.min=false;flState.x=12;flState.y=12}applyFloat();renderToolbar();
   tClear();tSpeed=s.vel||1;circ=normalizar(c).circ;sel=null;LHL={c:new Set(s.hl.c),p:new Set(s.hl.p)};changed();if(s.tempo){timeRun=true;tLast=clock.getElapsedTime()}tUI()}
 function lfill(h){return h.replace(/\{(\w+):(\w+)\}/g,(m,k,id)=>{const c=L_(id),r=sim.comp[id];
   switch(k){case'V':return sim.tsolta[id]?'solta (sem tensão definida)':fmtV(sim.tv[id]||0);case'VS':return c?fmtV(c.tensao):'?';case'I':return r?fmtI(r.i):'0 mA';
@@ -1108,7 +1111,7 @@ function renderLesson(P){const s=STEPS[lstep];
   P.innerHTML=`<div class="tag">Passo ${lstep+1} de ${STEPS.length}</div><h2>${s.t}</h2><p>${lfill(s.h)}</p>${s.tempo?tCtl():''}${s.custom==='mm'?'<div id="mm"></div>':''}${s.custom==='rc'?'<div id="rc" style="display:flex;flex-direction:column;gap:12px"></div>':''}${warns}
     ${s.acts?`<div><div class="tag" style="margin-bottom:6px">Experimenta</div><div class="chipset">${s.acts.map((a,i)=>`<button data-la="${i}">${a[0]}</button>`).join('')}</div></div>`:''}`;
   const ft=$('ffoot');ft.hidden=false;ft.innerHTML=(lstep?'<button class="btn" data-act="lprev">← Anterior</button>':'')+(lstep<STEPS.length-1?'<button class="btn pri" data-act="lnext" style="margin-left:auto">Seguinte →</button>':'');
-  FL.classList.add('wide','tall');clampFloat();tUI();if(s.custom==='mm')mmMount();if(s.custom==='rc')rcMount()}
+  FL.classList.add('wide','tall');if(s.custom==='mm'){FL.classList.add('big');flState.x=12}clampFloat();tUI();if(s.custom==='mm')mmMount();if(s.custom==='rc')rcMount()}
 function lessonAct(i){const a=STEPS[lstep].acts[i][1];if(a==='editar'){trocarCircuito();const lc=circ;circ=userCirc;userCirc=null;mode='editar';snap();circ=lc;circ.nome='Circuito da aula';sel=null;setTool('sel');changed();return}
   if(a==='sair'){setMode('testar');return}a();changed()}
 function setMode(m){if(m===mode)return;guardarFicheiro(!recusou);tClear();if(mode==='aprender'&&userCirc){circ=userCirc;userCirc=null}mode=m;sel=null;setTool('sel');

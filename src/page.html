@@ -108,6 +108,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .float[hidden]{display:none}
 .ffoot{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}.ffoot[hidden],.float.min .ffoot{display:none}
 .float.wide{width:min(410px,calc(100% - 24px))}
+.float.big{width:min(820px,calc(100% - 24px))}
+@media (min-width:900px){.float.big #mm{display:grid;grid-template-columns:minmax(240px,300px) 1fr;gap:20px;align-items:start}.float.big #mm .mmsvg{position:sticky;top:0}}
 .fh{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 14px;border-bottom:1px solid var(--line);cursor:grab;touch-action:none;user-select:none}
 .fh span{flex:1;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fh button{width:36px;height:36px;border:0;border-radius:8px;background:transparent;display:grid;place-items:center}
