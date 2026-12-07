@@ -470,11 +470,17 @@ function wpt(c,lx,y){const a=(c.rot||0)*Math.PI/180;return V3(c.x+lx*Math.cos(a)
 const smokeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,30);
   gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 const smokeG=new THREE.Group();let smoke=[];
+/* contorno azul à volta do componente quando o rato passa pelo nome dele na lista */
+const hoverG=new THREE.Group();let hoverId=null;
+function hoverHL(id){if(id===hoverId)return;hoverId=id;for(const o of hoverG.children){o.geometry.dispose()}hoverG.clear();const c=id&&byId(id);if(!c)return;
+  const h=TYPES[c.tipo].half,W=2*h+.8,D=c.tipo==='fonte'?1.7:1.35,t=.08,mat=new THREE.MeshBasicMaterial({color:0x2f7bff});
+  for(const [w,d,x,z] of [[W+t,t,0,-D/2],[W+t,t,0,D/2],[t,D,-W/2,0],[t,D,W/2,0]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.06,d),mat);m.position.set(x,.05,z);hoverG.add(m)}
+  hoverG.position.set(c.x,0,c.y);hoverG.rotation.y=-(c.rot||0)*Math.PI/180}
 function buildSmoke(){for(const s of smokeG.children)s.material.dispose();smokeG.clear();smoke=[];
   for(const c of circ.componentes){const p=perigo(c,sim.comp[c.id]);if(!p)continue;const N=Math.round(5+5*p.fumo);
     for(let k=0;k<N;k++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:p.cor,transparent:true,depthWrite:false,opacity:0}));sp.renderOrder=2;smokeG.add(sp);
       smoke.push({sp,x:c.x,z:c.y,y0:c.tipo==='fonte'?1.1:.6,ph:k/N,f:p.fumo,seed:Math.random()*6.28})}}}
-function clearBoard(){for(const o of [...board.children]){if(o===pcb||o===dots||o===dotsS||o===smokeG)continue;board.remove(o);
+function clearBoard(){for(const o of [...board.children]){if(o===pcb||o===dots||o===dotsS||o===smokeG||o===hoverG)continue;board.remove(o);
   o.traverse(x=>{if(x.geometry)x.geometry.dispose();if(x.material)(Array.isArray(x.material)?x.material:[x.material]).forEach(m=>{if(m.map)m.map.dispose();m.dispose()})})}}
 function pad(x,z){const g=new THREE.Group();
   const m=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.03,16),M(0xd9d9d9,{metalness:.8,roughness:.3}));m.position.set(x,.015,z);g.add(m);
@@ -622,13 +628,14 @@ $('tensoes').addEventListener('click',()=>{showV=!showV;try{localStorage.setItem
 new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(stage);
 if(stage.clientWidth<500)cam.position.set(0,15,16);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,mtx=new THREE.Matrix4(),tmp=new THREE.Vector3(),clock=new THREE.Clock();
-board.add(dots);board.add(dotsS);board.add(smokeG);
+board.add(dots);board.add(dotsS);board.add(smokeG);board.add(hoverG);
 renderer.setAnimationLoop(()=>{const t=clock.getElapsedTime();
   if(camTo){cam.position.lerp(camTo,.12);if(cam.position.distanceTo(camTo)<.05)camTo=null}
   board.rotation.z+=((mode==='editar'?0:flipTo)-board.rotation.z)*.1;ctr.update();
   let n=0,ns=0;for(const f of flow){const st=f.sp===0;for(let k=0;k<f.n&&(st?ns:n)<MAXD;k++){const x=(((reduce?0:t)*f.sp/f.len)+k/f.n)%1*f.len;let i=1;while(i<f.L.length-1&&f.L[i]<x)i++;
     const a=f.pts[i-1],b=f.pts[i],u=(x-f.L[i-1])/((f.L[i]-f.L[i-1])||1);tmp.copy(a).lerp(b,Math.min(1,Math.max(0,u)));mtx.makeTranslation(tmp.x,tmp.y,tmp.z);if(st)dotsS.setMatrixAt(ns++,mtx);else dots.setMatrixAt(n++,mtx)}}
   dots.count=n;dots.instanceMatrix.needsUpdate=true;dotsS.count=ns;dotsS.instanceMatrix.needsUpdate=true;
+  if(hoverId){const k=1+.05*Math.sin(t*6);hoverG.scale.set(k,1,k)}
   for(const s of smoke){const u=((reduce?.5:t*.35)+s.ph)%1;s.sp.position.set(s.x+Math.sin(u*5+s.seed)*.22*u,s.y0+u*1.8,s.z+Math.cos(u*4+s.seed)*.15*u);const sc=.25+u*(.6+.5*s.f);s.sp.scale.set(sc,sc,1);s.sp.material.opacity=(u<.15?u/.15:1-u)*.55*s.f}
   if(sel&&sel.k==='c'&&comp3d[sel.id]){const h=comp3d[sel.id].halo,s=1+.06*Math.sin(t*4);h.scale.set(h.userData.b[0]*s,h.userData.b[1]*s,1)}
   renderer.render(scene,cam)});
@@ -784,6 +791,10 @@ function renderList(){if(mode==='aprender'){$('listT').textContent='Passos da vi
   const test=mode==='testar';$('listT').textContent=test?'Ordem de teste':'Componentes';
   const list=test?TS.order:circ.componentes;
   $('list').innerHTML=list.map(c=>`<button class="chip ${test?TS.status[c.id]:''} ${sel&&sel.id===c.id?'sel':''}" data-id="${esc(c.id)}">${esc(c.id)}</button>`).join('')||'<span class="small">Ainda não há componentes.</span>'}
+$('list').addEventListener('pointerover',e=>{const b=e.target.closest('[data-id]');hoverHL(b?b.dataset.id:null)});
+$('list').addEventListener('pointerleave',()=>hoverHL(null));
+$('list').addEventListener('focusin',e=>{const b=e.target.closest('[data-id]');if(b)hoverHL(b.dataset.id)});
+$('list').addEventListener('focusout',()=>hoverHL(null));
 $('list').addEventListener('click',e=>{const st=e.target.closest('[data-step]');if(st){lessonGo(+st.dataset.step);return}const b=e.target.closest('[data-id]');if(b){sel={k:'c',id:b.dataset.id};changed()}});
 function renderDiag(){let m;
   if(mode==='testar'){m=[...TS.msgs];sim.avisos.filter(([id,t])=>/Queimad|Curto/.test(t)).forEach(([id,t])=>m.unshift(['bad',`${id}: ${t}`]))}
