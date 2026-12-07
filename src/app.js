@@ -230,7 +230,7 @@ function rodar(){const c=byId(sel.id);edit(()=>{c.rot=((c.rot||0)+90)%360;cortar
 let camTo=null,flipTo=0;
 document.querySelectorAll('[data-cam]').forEach(b=>b.addEventListener('click',()=>{camTo=b.dataset.cam==='top'?new THREE.Vector3(0,17.5,.01):new THREE.Vector3(0,11,12.5);ctr.target.set(0,0,0)}));
 $('flip').addEventListener('click',()=>{flipTo=flipTo?0:Math.PI});
-const syncV=()=>{$('tensoes').setAttribute('aria-checked',String(showV));$('tensoes').closest('label').title=showV?'Etiquetas de tensão: ligadas (clica para desligar). Com o rato por cima vês sempre a tensão.':'Etiquetas de tensão: desligadas (clica para ligar). Com o rato por cima vês sempre a tensão.'};syncV();
+const syncV=()=>{$('tensoes').setAttribute('aria-pressed',String(showV));$('tensoes').title=showV?'Etiquetas de tensão: ligadas (clica para desligar). Com o rato por cima vês sempre a tensão.':'Etiquetas de tensão: desligadas (clica para ligar). Com o rato por cima vês sempre a tensão.'};syncV();
 $('tensoes').addEventListener('click',()=>{showV=!showV;try{localStorage.setItem('rastreador-etiquetas',showV?'1':'0')}catch(e){}syncV();build()});
 new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(stage);
 if(stage.clientWidth<500)cam.position.set(0,15,16);

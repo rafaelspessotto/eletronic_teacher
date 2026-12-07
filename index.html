@@ -65,7 +65,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
     <button class="ic" data-cam="3d" title="Vista 3D" aria-label="Vista 3D"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 8v8l9 5 9-5V8z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></button>
     <button class="ic" data-cam="top" title="Ver de cima" aria-label="Ver de cima"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg></button>
     <button class="ic" id="flip" title="Virar a placa (ver o lado das soldas)" aria-label="Virar placa"><svg class="i" viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4"/></svg></button>
-    <label class="swrow tsw"><button class="sw sm" id="tensoes" role="switch" aria-checked="true" aria-label="Etiquetas de tensão"><span class="sw-k"></span></button><span>Tensões</span></label>
+    <button class="ic" id="tensoes" aria-pressed="true" aria-label="Etiquetas de tensão"><svg class="i" viewBox="0 0 24 24"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z"/><path d="m10 8-2 5h4l-2 5"/></svg></button>
     <span class="sep"></span>
     <button class="ic" id="painel" title="Mostrar / esconder a janela de informação" aria-label="Janela de informação"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8M8 16h5"/></svg></button>
     <button class="ic" id="jsonBtn" title="Ver o circuito em JSON" aria-label="JSON"><svg class="i" viewBox="0 0 24 24"><path d="M8 4H7a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2 2 2 0 0 0-2 2v3a2 2 0 0 1-2 2h-1"/></svg></button>
@@ -626,7 +626,7 @@ function rodar(){const c=byId(sel.id);edit(()=>{c.rot=((c.rot||0)+90)%360;cortar
 let camTo=null,flipTo=0;
 document.querySelectorAll('[data-cam]').forEach(b=>b.addEventListener('click',()=>{camTo=b.dataset.cam==='top'?new THREE.Vector3(0,17.5,.01):new THREE.Vector3(0,11,12.5);ctr.target.set(0,0,0)}));
 $('flip').addEventListener('click',()=>{flipTo=flipTo?0:Math.PI});
-const syncV=()=>{$('tensoes').setAttribute('aria-checked',String(showV));$('tensoes').closest('label').title=showV?'Etiquetas de tensão: ligadas (clica para desligar). Com o rato por cima vês sempre a tensão.':'Etiquetas de tensão: desligadas (clica para ligar). Com o rato por cima vês sempre a tensão.'};syncV();
+const syncV=()=>{$('tensoes').setAttribute('aria-pressed',String(showV));$('tensoes').title=showV?'Etiquetas de tensão: ligadas (clica para desligar). Com o rato por cima vês sempre a tensão.':'Etiquetas de tensão: desligadas (clica para ligar). Com o rato por cima vês sempre a tensão.'};syncV();
 $('tensoes').addEventListener('click',()=>{showV=!showV;try{localStorage.setItem('rastreador-etiquetas',showV?'1':'0')}catch(e){}syncV();build()});
 new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(stage);
 if(stage.clientWidth<500)cam.position.set(0,15,16);
