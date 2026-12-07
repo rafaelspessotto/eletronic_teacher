@@ -101,6 +101,8 @@ function perigo(c,r){if(!r)return null;
   return null}
 function tagText(c){switch(c.tipo){case'fonte':return`${c.id} · ${fmt(c.tensao)} V`;case'resistencia':return`${c.id} · ${fmtOhm(c.valor)}`;case'condensador':return`${c.id} · ${fmtF(c.capacitancia)}`;
   case'fusivel':return sim&&sim.comp[c.id]&&sim.comp[c.id].blown?`${c.id} · queimado!`:`${c.id} · ${fmtI(c.corrente)}`;default:return c.id}}
+function silk(t){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#f2f2ea';g.font='800 64px Archivo, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,32,36);
+  const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(.46,.46),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.renderOrder=1;return m}
 function makeComp(c,r){const g=new THREE.Group(),h=TYPES[c.tipo].half;g.position.set(c.x,0,c.y);g.rotation.y=-(c.rot||0)*Math.PI/180;g.userData.id=c.id;
   const halo=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x8a9399,transparent:true,opacity:.5,depthWrite:false}));
   halo.rotation.x=-Math.PI/2;halo.position.y=.004;halo.scale.set(2*h+.5,c.tipo==='fonte'?1.4:1.1,1);halo.userData.b=[halo.scale.x,halo.scale.y];g.add(halo);
@@ -129,8 +131,12 @@ function makeComp(c,r){const g=new THREE.Group(),h=TYPES[c.tipo].half;g.position
   case'fio':{const pts=[V3(-h,0,0),V3(-h*.6,0,.75),V3(h*.6,0,.75),V3(h,0,0)];g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),30,.07,8),M(0x2266dd)));break}}
   const pg_=perigo(c,r);const lb=pg_?label(`${c.id} · ${pg_.txt}`,'rgba(224,54,44,.95)','#fff'):label(tagText(c));lb.position.set(0,c.tipo==='fonte'?1.55:1.3,0);g.add(lb);
   board.add(g);[0,1].forEach(i=>{const p=pinPos(c,i);pad(p[0],p[1])});
-  /* sinal + nos componentes polarizados */
-  if(['led','diodo','fonte'].includes(c.tipo)||(c.tipo==='condensador'&&c.variante==='eletrolitico')){const p=label('+','rgba(210,40,30,.92)','#fff',.5);const a=(c.rot||0)*Math.PI/180,w=wpt(c,-h,.55);p.position.set(w.x-Math.sin(a)*.45,.55,w.z+Math.cos(a)*.45);board.add(p)}
+  /* serigrafia branca impressa na placa: + junto ao pino positivo; barra do lado do cátodo nos díodos e LEDs */
+  if(['led','diodo','fonte'].includes(c.tipo)||(c.tipo==='condensador'&&c.variante==='eletrolitico')){
+    const a=(c.rot||0)*Math.PI/180,px=-Math.sin(a),pz=Math.cos(a),off=c.tipo==='fonte'?.85:.55;
+    const p0=wpt(c,-h,0),plus=silk('+');plus.position.set(p0.x+px*off,.007,p0.z+pz*off);board.add(plus);
+    if(c.tipo==='led'||c.tipo==='diodo'){const p1=wpt(c,h-.22,0),bar=new THREE.Mesh(new THREE.PlaneGeometry(.07,.62),new THREE.MeshBasicMaterial({color:0xf2f2ea}));
+      bar.rotation.set(-Math.PI/2,0,-a);bar.position.set(p1.x,.007,p1.z);board.add(bar)}}
   return{g,halo,lit}}
 function build(){clearBoard();pick=[];comp3d={};trace3d={};
   pcb.scale.set(circ.placa.largura,1,circ.placa.altura);
