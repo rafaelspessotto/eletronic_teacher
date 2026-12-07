@@ -103,6 +103,9 @@ function tagText(c){switch(c.tipo){case'fonte':return`${c.id} · ${fmt(c.tensao)
   case'fusivel':return sim&&sim.comp[c.id]&&sim.comp[c.id].blown?`${c.id} · queimado!`:`${c.id} · ${fmtI(c.corrente)}`;default:return c.id}}
 function silk(t){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#f2f2ea';g.font='800 64px Archivo, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,32,36);
   const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(.46,.46),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.renderOrder=1;return m}
+function rbox(w,d,h,r){const sh=new THREE.Shape(),x=-w/2,y=-d/2;sh.moveTo(x+r,y);sh.lineTo(x+w-r,y);sh.quadraticCurveTo(x+w,y,x+w,y+r);sh.lineTo(x+w,y+d-r);sh.quadraticCurveTo(x+w,y+d,x+w-r,y+d);
+  sh.lineTo(x+r,y+d);sh.quadraticCurveTo(x,y+d,x,y+d-r);sh.lineTo(x,y+r);sh.quadraticCurveTo(x,y,x+r,y);
+  const geo=new THREE.ExtrudeGeometry(sh,{depth:h,bevelEnabled:true,bevelSize:.025,bevelThickness:.025,bevelSegments:3,curveSegments:8});geo.rotateX(-Math.PI/2);return geo}
 function makeComp(c,r){const g=new THREE.Group(),h=TYPES[c.tipo].half;g.position.set(c.x,0,c.y);g.rotation.y=-(c.rot||0)*Math.PI/180;g.userData.id=c.id;
   const halo=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x8a9399,transparent:true,opacity:.5,depthWrite:false}));
   halo.rotation.x=-Math.PI/2;halo.position.y=.004;halo.scale.set(2*h+.5,c.tipo==='fonte'?1.4:1.1,1);halo.userData.b=[halo.scale.x,halo.scale.y];g.add(halo);
@@ -121,7 +124,14 @@ function makeComp(c,r){const g=new THREE.Group(),h=TYPES[c.tipo].half;g.position
   case'condensador':if(c.variante==='ceramico'){add(new THREE.CylinderGeometry(.3,.3,.12,24),M(0xe0a020),0,.55,0,Math.PI/2);leg(-.15,.4);leg(.15,.4)}
     else{add(new THREE.CylinderGeometry(.32,.32,.85,24),M(0x1f3fa0),0,.55,0);add(new THREE.BoxGeometry(.06,.8,.36),M(0xdde3ff),.3,.55,0);add(new THREE.CylinderGeometry(.3,.3,.02,24),M(0xcccccc,{metalness:.8}),0,.985,0);leg(-.15,.2);leg(.15,.2)}
     axial(.6);break;
-  case'interruptor':{add(new THREE.BoxGeometry(1,.45,.7),M(0x1b1b1b),0,.23,0);add(new THREE.BoxGeometry(.18,.42,.2),M(c.ligado?0x7ee08a:0xe6e6e6),0,.6,0,0,0,c.ligado?-.45:.45);break}
+  case'interruptor':{const met=M(0xc9ced3,{metalness:.85,roughness:.28});
+    const body=new THREE.Mesh(rbox(.96,.62,.3,.12),M(0x26292d,{roughness:.45}));body.position.y=.03;g.add(body);
+    const plate=new THREE.Mesh(rbox(.62,.5,.04,.08),met);plate.position.y=.36;g.add(plate);
+    add(new THREE.CylinderGeometry(.15,.15,.12,24),met,0,.46,0);add(new THREE.CylinderGeometry(.17,.17,.04,6),met,0,.42,0);
+    const lev=new THREE.Group();lev.position.set(0,.5,0);lev.rotation.z=c.ligado?-.5:.5;g.add(lev);
+    const rod=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,.42,16),met);rod.position.y=.21;lev.add(rod);
+    const cap=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.09,6,16),M(c.ligado?0x22c26e:0xd8402f,{roughness:.5}));cap.position.y=.46;lev.add(cap);
+    [-1,1].forEach(k=>{add(new THREE.BoxGeometry(.16,.03,.1),met,k*.55,.07,0);add(new THREE.CylinderGeometry(.03,.03,.08,8),met,k*.6,.04,0)});break}
   case'botao':{add(new THREE.BoxGeometry(.8,.3,.8),M(0x1b1b1b),0,.15,0);add(new THREE.CylinderGeometry(.24,.24,.2,20),M(0xd23a2a),0,c.premido?.33:.42,0);break}
   case'fusivel':{add(new THREE.CylinderGeometry(.22,.22,.9,20),M(c.queimado?0x4a4038:0xcfe8ff,{transparent:true,opacity:c.queimado?.8:.45,roughness:.05}),0,.35,0,0,0,Math.PI/2);
     [-1,1].forEach(s=>add(new THREE.CylinderGeometry(.24,.24,.22,20),M(0xcccccc,{metalness:.9,roughness:.25}),s*.52,.35,0,0,0,Math.PI/2));
