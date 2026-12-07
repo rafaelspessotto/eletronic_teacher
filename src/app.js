@@ -12,7 +12,7 @@ const T=id=>circ.testes[id]||{chega:'',passa:'',nota:''},Tw=id=>circ.testes[id]|
 function edit(fn){snap();fn();changed()}
 let timeRun=false,tState={t:0,vc:{},st:null},tSpeed=1,tAcc=0,tLast=0,tUiAt=0,traceLbl={};const DT=.005;
 let AC=null,master=null,osc=null,og=null,soundOn=true,spkS={},micLvl={},micErr='',micAn=null,micBuf=null;
-let sigCirc=null,sigs={};const sigOf=c=>{const o={...c};delete o.queimado;return JSON.stringify(o)};
+let sigCirc=null,sigs={};const sigOf=c=>{const o={...c};delete o.queimado;if(c.tipo==='fio')delete o.cor;return JSON.stringify(o)};
 function limparRespostas(){if(sigCirc!==circ){sigCirc=circ;sigs={};for(const c of circ.componentes)sigs[c.id]=sigOf(c);return}
   const n={};for(const c of circ.componentes){const g=sigOf(c);n[c.id]=g;if(sigs[c.id]!==undefined&&sigs[c.id]!==g&&circ.testes&&circ.testes[c.id]){const t=circ.testes[c.id];if(t.chega||t.passa){t.chega='';t.passa=''}}}sigs=n}
 function changed(){sincronizar(circ);if(mode!=='aprender')limparRespostas();for(const c of circ.componentes)if(c.tipo!=='fio'&&npins(c)===2)cortarPista(c);sincronizar(circ);if(sel&&!(sel.k==='c'?byId(sel.id):circ.pistas.some(p=>p.id===sel.id)))sel=null;const so=()=>tState.t>0?{dt:DT,vc:tState.vc,st:tState.st,t:tState.t,mic:micLvl}:{};sim=simular(circ,so());for(let k=0;k<8;k++){const q=circ.componentes.filter(c=>sim.comp[c.id]&&sim.comp[c.id].queima);if(!q.length)break;q.forEach(c=>{c.queimado=true});sim=simular(circ,so())}TS=testState();save();build();renderAll()}
@@ -170,7 +170,7 @@ function makeComp(c,r){const g=new THREE.Group(),h=TYPES[c.tipo].half;g.position
   case'npn':{const bodyM=M(0x1c1c1c,{roughness:.5});const b=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.5,24,1,false,-Math.PI/2,Math.PI),bodyM);b.position.y=.55;g.add(b);
     const f=new THREE.Mesh(new THREE.PlaneGeometry(.6,.5),bodyM);f.position.set(0,.55,0);g.add(f);
     const lm=M(0xbbbbbb,{metalness:.8});[-h,0,h].forEach(x=>{const top=V3(x*.4,0,.3),bot=V3(x,0,.02),d=top.distanceTo(bot),m=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,d,6),lm);m.position.copy(top).lerp(bot,.5);m.lookAt(top);m.rotateX(Math.PI/2);g.add(m)});break}
-  case'fio':{const pts=[V3(-h,0,0),V3(-h*.6,0,.75),V3(h*.6,0,.75),V3(h,0,0)];g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),30,.07,8),M(0x2266dd)));break}}
+  case'fio':{const pts=[V3(-h,0,0),V3(-h*.6,0,.75),V3(h*.6,0,.75),V3(h,0,0)];g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),30,.07,8),M(FIO_CORES[c.cor]||0x2266dd,{roughness:.55})));break}}
   const pg_=perigo(c,r);const lb=pg_?label(`${c.id} · ${pg_.txt}`,'rgba(224,54,44,.95)','#fff'):label(tagText(c));lb.position.set(0,c.tipo==='fonte'?1.55:1.3,0);g.add(lb);
   board.add(g);pinIdx(c).forEach(i=>{const p=pinPos(c,i);pad(p[0],p[1])});
   /* serigrafia branca impressa na placa: + e − alinhados, cada um em frente à sua perna */
@@ -412,6 +412,7 @@ function fieldsFor(c){const f=[];const sel_=(k,opts,lab)=>f.push(`<label class="
   case'interruptor':f.push(`<div class="swrow"><button class="sw" role="switch" aria-checked="${!!c.ligado}" aria-label="Interruptor ${esc(c.id)}" data-act="toggle" data-k="ligado"><span class="sw-k"></span></button></div>`);break;
   case'botao':f.push(`<div class="swrow"><button class="sw" role="switch" aria-checked="${!!c.premido}" aria-label="Botão ${esc(c.id)} carregado" data-act="toggle" data-k="premido"><span class="sw-k"></span></button></div>`);break;
   case'fusivel':sel_('corrente',[[.05,'50 mA'],[.1,'100 mA'],[.25,'250 mA'],[.5,'500 mA'],[1,'1 A'],[2,'2 A']],'Corrente máxima');break;
+  case'fio':f.push(`<div><div class="tag" style="margin-bottom:8px">Cor do fio: ${esc(c.cor)}</div><div class="cores">${Object.entries(FIO_CORES).map(([k,v])=>`<button class="cor" data-act="fcor" data-v="${k}" aria-pressed="${c.cor===k}" title="${k}" aria-label="Fio ${k}" style="background:#${v.toString(16).padStart(6,'0')}"></button>`).join('')}</div><p class="small" style="margin:8px 0 0">A cor não muda nada na eletricidade: serve só para te organizares (por exemplo, vermelho para o +, preto para o −).</p></div>`);break;
   case'motor':sel_('nominal',[[3,'3 V (brinquedo, o mais pequeno)'],[6,'6 V'],[12,'12 V']],'Tensão para que foi feito');
     sel_('carga',[['livre','Livre (eixo solto)'],['roda','A puxar uma roda ou hélice'],['travado','Travado (eixo preso)']],'O que está no eixo');break;
   case'microfone':f.push(`<label class="f">Volume do som que chega: <b data-pv>${Math.round(c.nivel)}%</b><input type="range" min="0" max="100" step="1" value="${c.nivel}" data-r="nivel" ${c.real?'disabled':''} aria-label="Volume do som no ${esc(c.id)}"></label>`);
@@ -480,6 +481,7 @@ insp.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
   if(act==='renovar'){const c=byId(sel.id);renovado=c.id;edit(()=>{delete c.queimado;delete circ.testes[c.id]});if(!byId(renovado).queimado)renovado=null;return}
   if(act==='cut'){const c=byId(sel.id);edit(()=>{cortarPista(c)});return}
   if(act==='del')return apagar();if(act==='rot')return rodar();
+  if(act==='fcor'){const c=byId(sel.id);edit(()=>{c.cor=b.dataset.v});return}
   if(act==='som'){soundOn=!soundOn;if(soundOn)audio();else sndSilence();renderPanel();return}
   if(act==='micreal'){const c=byId(sel.id);if(!c.real){micStart().then(ok=>{if(ok){micErr='';edit(()=>{c.real=true})}else renderPanel()})}else edit(()=>{c.real=false});return}
   if(act==='toggle'){const c=byId(sel.id);edit(()=>{c[b.dataset.k]=!c[b.dataset.k]});return}

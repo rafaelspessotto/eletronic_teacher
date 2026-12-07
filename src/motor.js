@@ -45,11 +45,12 @@ const TYPES={
   motor:{nome:'Motor DC',pref:'M',half:.6,pinos:['+','−'],def:{nominal:3,carga:'livre'},
     desc:'Motor elétrico pequeno, como os de brinquedos. A corrente na bobina faz o eixo rodar; ao contrário (+ e − trocados), roda para o outro lado. Enquanto roda, ele próprio gera uma tensão contra a pilha (a força contra-eletromotriz), por isso a rodar livre gasta pouca corrente e travado gasta muita.',
     how:'Com energia: a tensão entre as pernas deve ser perto da da fonte. Se tem tensão e não roda, roda-o à mão: se arranca, as escovas estão gastas; se está preso, é mecânico. Desligado: modo Ω entre as pernas dá poucos ohms (OL quer dizer bobina ou escova partida).'},
-  fio:{nome:'Fio / jumper',pref:'W',half:.9,pinos:['a','b'],def:{},
+  fio:{nome:'Fio / jumper',pref:'W',half:.9,pinos:['a','b'],def:{cor:'azul'},
     desc:'Liga dois pontos. Idealmente não perde tensão nenhuma.',
     how:'Desligado: continuidade de ponta a ponta. Abana-o com cuidado: se o apito falha, está partido por dentro.'}
 };
 const MOTOR=n=>{const v=n||3,R=v*v/3,k=(v-.15*3/v*R)/838,inl=.15*3/v;return{R,k,b:k*inl/838,J:4.6e-7*(v/3)**2,istall:v/R}};
+const FIO_CORES={vermelho:0xd8262b,preto:0x222222,azul:0x2266dd,verde:0x22a447,amarelo:0xf2c300,laranja:0xf07a12,branco:0xeeeeee,cinzento:0x8a8f94,roxo:0x7b3fc0};
 const RINT={fonte:.05,fio:.01,interruptor:.02,botao:.02,fusivel:.05},G_PISTA=1000,GMIN=1e-9,OPEN=1e-12;
 
 const npins=c=>TYPES[c.tipo].pinos.length,pinIdx=c=>Array.from({length:npins(c)},(_,i)=>i);
@@ -79,7 +80,7 @@ function normalizar(j){const erros=[];
     let id=String(c.id||'').replace(/[^\wÀ-ÿ-]/g,'').slice(0,16);if(!id||ids.has(id))id=novoId(circ,c.tipo);ids.add(id);
     const o={id,tipo:c.tipo,x:+c.x||0,y:+c.y||0,rot:((+c.rot||0)%360+360)%360,...TYPES[c.tipo].def};if(c.queimado===true)o.queimado=true;
     for(const k in TYPES[c.tipo].def)if(c[k]!==undefined)o[k]=typeof o[k]==='number'?(+c[k]||o[k]):typeof o[k]==='boolean'?!!c[k]:String(c[k]);
-    if(c.tipo==='motor'){if(![3,6,12].includes(o.nominal))o.nominal=3;if(!['livre','roda','travado'].includes(o.carga))o.carga='livre'}if(c.tipo==='microfone'&&c.nivel!==undefined)o.nivel=Math.max(0,Math.min(100,+c.nivel||0));if(c.tipo==='microfone'&&!['grave','medio','agudo'].includes(o.tom))o.tom='medio';if(c.tipo==='pot'&&c.posicao!==undefined)o.posicao=Math.max(0,Math.min(100,+c.posicao||0));circ.componentes.push(o)});
+    if(c.tipo==='fio'&&!FIO_CORES[o.cor])o.cor='azul';if(c.tipo==='motor'){if(![3,6,12].includes(o.nominal))o.nominal=3;if(!['livre','roda','travado'].includes(o.carga))o.carga='livre'}if(c.tipo==='microfone'&&c.nivel!==undefined)o.nivel=Math.max(0,Math.min(100,+c.nivel||0));if(c.tipo==='microfone'&&!['grave','medio','agudo'].includes(o.tom))o.tom='medio';if(c.tipo==='pot'&&c.posicao!==undefined)o.posicao=Math.max(0,Math.min(100,+c.posicao||0));circ.componentes.push(o)});
   (Array.isArray(j.pistas)?j.pistas:[]).forEach((p,n)=>{
     const pts=(p&&Array.isArray(p.pontos)?p.pontos:[]).filter(q=>Array.isArray(q)&&q.length>=2).map(q=>[+q[0]||0,+q[1]||0]);
     if(pts.length<2){erros.push(`Pista ${n+1}: precisa de pelo menos 2 pontos.`);return}

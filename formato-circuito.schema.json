@@ -102,7 +102,7 @@
           "properties": { "tipo": { "const": "pot" }, "valor": { "type": "number", "exclusiveMinimum": 0, "default": 10000, "description": "Ohms entre A e B." }, "posicao": { "type": "number", "minimum": 0, "maximum": 100, "default": 50, "description": "Posição do cursor em %, 0 = junto de A." }, "potencia": { "type": "number", "default": 0.25 } } },
         { "description": "Transístor NPN. Pino 0 = emissor (E), 1 = base (B), 2 = coletor (C).",
           "properties": { "tipo": { "const": "npn" }, "beta": { "type": "number", "exclusiveMinimum": 0, "default": 100, "description": "Ganho: a corrente do coletor é beta vezes a da base, até saturar." } } },
-        { "properties": { "tipo": { "const": "fio" } } }
+        { "properties": { "tipo": { "const": "fio" }, "cor": { "enum": ["vermelho", "preto", "azul", "verde", "amarelo", "laranja", "branco", "cinzento", "roxo"], "default": "azul", "description": "Só visual." } } }
       ]
     }
   }
