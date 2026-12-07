@@ -147,6 +147,11 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
 .diag p{margin:0 0 10px;padding-left:14px;border-left:4px solid var(--off)}
 .diag p.ok{border-color:var(--ok)}.diag p.bad{border-color:var(--bad)}.diag p.next,.diag p.warn{border-color:var(--next)}
 .jsonp .row{align-items:end}
+.jtools{gap:6px}.jtools .ic{border-color:var(--line);background:var(--panel)}.jtools .ic.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tip{position:relative}
+.tip::after{content:attr(data-tip);position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);width:max-content;max-width:220px;padding:6px 10px;border-radius:8px;background:#15191b;color:#fff;font:600 13px/1.35 Archivo,sans-serif;text-align:center;white-space:normal;pointer-events:none;opacity:0;transition:opacity .12s;z-index:30}
+.tip:hover::after,.tip:focus-visible::after{opacity:1}
+.jtools{position:relative}.jtools .tip{position:static}.jtools .tip::after{left:0;transform:none;max-width:100%}
 .jsonp textarea{flex:1;min-height:220px;font:13px/1.45 ui-monospace,Consolas,monospace;resize:none}
 #jmsg{margin:0;font-size:14px}
 @media(max-width:800px){.work{flex-direction:column}.pal{width:auto;height:70dvh;min-height:0}.rsz{display:none}}
@@ -183,11 +188,11 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
     <div class="pb jsonp" data-pane="json" hidden>
       <p class="small" style="margin:0">Tudo o que vês na placa está neste texto: componentes, valores, pistas e as anotações dos testes. O formato está descrito no ficheiro formato-circuito.schema.json.</p>
       <label class="f">Nome do circuito<input id="cname"></label>
-      <div class="row">
-        <button class="btn" id="jdown">Descarregar .json</button>
-        <button class="btn" id="jcopy">Copiar</button>
-        <label class="btn" style="display:inline-flex;align-items:center">Abrir ficheiro…<input type="file" id="jfile" accept=".json,application/json" hidden></label>
-        <button class="btn pri" id="japply">Aplicar texto editado</button>
+      <div class="row jtools">
+        <button class="ic tip" id="jdown" aria-label="Descarregar .json" data-tip="Descarregar o circuito num ficheiro .json"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+        <button class="ic tip" id="jcopy" aria-label="Copiar" data-tip="Copiar o JSON para colar noutro sítio"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+        <label class="ic tip" aria-label="Abrir ficheiro" data-tip="Abrir um circuito de um ficheiro .json" style="cursor:pointer"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><input type="file" id="jfile" accept=".json,application/json" hidden></label>
+        <button class="ic tip pri" id="japply" aria-label="Aplicar texto editado" data-tip="Aplicar as alterações que fizeste no texto abaixo"><svg class="i" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></button>
       </div>
       <textarea id="json" spellcheck="false" aria-label="JSON do circuito"></textarea>
       <p id="jmsg" class="small"></p>
