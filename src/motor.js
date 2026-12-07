@@ -57,7 +57,7 @@ const npins=c=>TYPES[c.tipo].pinos.length,pinIdx=c=>Array.from({length:npins(c)}
 function pinPos(c,i){const h=TYPES[c.tipo].half,n=npins(c),a=(c.rot||0)*Math.PI/180,lx=n===2?(i?h:-h):-h+i*2*h/(n-1);return[c.x+lx*Math.cos(a),c.y+lx*Math.sin(a)]}
 const fmt=(n,d=1)=>{const r=Math.round(n*10**d)/10**d;return (Object.is(r,-0)?0:r).toLocaleString('pt-PT',{maximumFractionDigits:d})};
 const fmtV=v=>Math.abs(v)<.005?'0 V':fmt(v,Math.abs(v)<10?2:1)+' V';
-const fmtI=i=>{i=Math.abs(i);return i<1e-6?'0 mA':i<1?fmt(i*1000,i<.01?2:1)+' mA':fmt(i,2)+' A'};
+const fmtI=i=>{i=Math.abs(i);return i<1e-7?'0 mA':i<1e-4?fmt(i*1e6,i<1e-5?2:1)+' µA':i<1?fmt(i*1000,i<.01?2:1)+' mA':fmt(i,2)+' A'};
 const fmtOhm=r=>r>=1e6?fmt(r/1e6,2)+' MΩ':r>=1e3?fmt(r/1e3,2)+' kΩ':fmt(r,2)+' Ω';
 const fmtF=c=>c>=1e-6?fmt(c*1e6,2)+' µF':c>=1e-9?fmt(c*1e9,2)+' nF':fmt(c*1e12,1)+' pF';
 /* "4k7", "4,7k", "470", "2.2M", "100n", "10u" */
@@ -131,7 +131,7 @@ function simular(circ,opt={}){
     for(const c of C){if(c.tipo==='pot'){const [a,w,b]=pins[c.id],[ra,rb]=potR(c),q=c.queimado?OPEN:1;if(a!==w)stamp(a,w,c.queimado?OPEN:1/ra);if(w!==b)stamp(w,b,c.queimado?OPEN:1/rb);continue}
       if(c.tipo==='npn'){const s=st[c.id],[e,b,k]=pins[c.id];if(c.queimado)continue;
         if(b!==e&&s.on){stamp(b,e,GBE);I[b]+=GBE*VBE;I[e]-=GBE*VBE}else if(b!==e)stamp(b,e,OPEN);
-        if(k!==e){if(s.sat){stamp(k,e,GSAT);I[k]+=GSAT*VSAT;I[e]-=GSAT*VSAT}else{stamp(k,e,1e-7);const ic=c.beta*s.ib;I[k]-=ic;I[e]+=ic}}continue}
+        if(k!==e){if(s.sat){stamp(k,e,GSAT);I[k]+=GSAT*VSAT;I[e]-=GSAT*VSAT}else{stamp(k,e,1e-9);const ic=c.beta*s.ib;I[k]-=ic;I[e]+=ic}}continue}
       const [a,b]=pins[c.id];if(a===b)continue;const g=gOf(c),o=offOf(c);stamp(a,b,g);if(o){I[a]+=g*o;I[b]-=g*o}}
     V=solve(A,I);let changed=false;
     for(const c of C){const s=st[c.id],[a,b]=pins[c.id];

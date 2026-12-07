@@ -193,8 +193,8 @@ function build(){clearBoard();pick=[];comp3d={};trace3d={};traceLbl={};spk3d={};
 /* no modo Testar, um componente só mostra corrente se a energia lhe chega pelo caminho confirmado e ele deixa passar */
 function liveInTest(c){const t=T(c.id);if(t.passa!=='sim')return false;if(c.tipo==='fonte')return true;const [a,b]=inOut(c);return t.chega==='sim'&&TS.reached.has(a)&&TS.reached.has(b)}
 function buildFlow(){flow=[];const test=mode==='placa';
-  const push=(pts,i)=>{const parado=Math.abs(i)<1e-5;if(parado&&!test)return;if(i<0)pts=[...pts].reverse();const L=[0];for(let k=1;k<pts.length;k++)L.push(L[k-1]+pts[k].distanceTo(pts[k-1]));
-    const len=L[L.length-1];if(len<1e-3)return;flow.push({pts,L,len,n:Math.max(1,Math.round(len/(parado?.5:.42))),sp:parado?0:.45+.3*Math.min(4,Math.log10(Math.abs(i)*1000+1))})};
+  const push=(pts,i)=>{const parado=Math.abs(i)<1e-7;if(parado&&!test)return;if(i<0)pts=[...pts].reverse();const L=[0];for(let k=1;k<pts.length;k++)L.push(L[k-1]+pts[k].distanceTo(pts[k-1]));
+    const len=L[L.length-1];if(len<1e-3)return;flow.push({pts,L,len,n:Math.max(1,Math.round(len/(parado?.5:.42))),sp:parado?0:Math.max(.06,Math.min(1.6,.08+.26*Math.log10(Math.abs(i)/1e-6)))})};
   for(const s of sim.segs){if(test&&!TS.reached.has(s.net))continue;push([V3(s.pa[0],s.pa[1],.09),V3(s.pb[0],s.pb[1],.09)],s.i)}
   for(const c of circ.componentes){const r=sim.comp[c.id];if(test&&!liveInTest(c))continue;
     const h=TYPES[c.tipo].half,y=H[c.tipo];let pts;
