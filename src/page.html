@@ -6,7 +6,7 @@
 <title>Rastreador de corrente</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
-<script>try{const t=localStorage.getItem('rastreador-tema');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>{let t=null;try{t=localStorage.getItem('rastreador-tema')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}</script>
 <style>
 /* VOICE: bancada de reparação, clara e amigável para quem aprende.
    IDEA: a placa em cima do tapete da bancada; ferramentas arrumadas à volta.

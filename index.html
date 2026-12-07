@@ -6,7 +6,7 @@
 <title>Rastreador de corrente</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
-<script>try{const t=localStorage.getItem('rastreador-tema');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>{let t=null;try{t=localStorage.getItem('rastreador-tema')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}</script>
 <style>
 /* VOICE: bancada de reparação, clara e amigável para quem aprende.
    IDEA: a placa em cima do tapete da bancada; ferramentas arrumadas à volta.
@@ -1320,12 +1320,11 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()===
 saveUI();
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 $('undo').addEventListener('click',doUndo);
-/* tema: automático (segue o sistema) → claro → escuro */
-{const IC={auto:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path class="fill" d="M12 4a8 8 0 0 1 0 16z"/></svg>',light:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',dark:'<svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'},
-  NOME={auto:'automático (segue o sistema)',light:'claro',dark:'escuro'},ORD=['auto','light','dark'];
-  let t='auto';try{t=localStorage.getItem('rastreador-tema')||'auto'}catch(e){}if(!ORD.includes(t))t='auto';
-  const apply=()=>{const b=$('tema');if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t;b.innerHTML=IC[t];b.title='Tema: '+NOME[t]+'. Clica para mudar.';b.setAttribute('aria-label','Tema: '+NOME[t]);try{localStorage.setItem('rastreador-tema',t)}catch(e){}};
-  apply();$('tema').addEventListener('click',()=>{t=ORD[(ORD.indexOf(t)+1)%3];apply()})}
+/* tema: claro ou escuro */
+{const IC={light:'<svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',dark:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'};
+  let t=document.documentElement.dataset.theme==='dark'?'dark':'light';
+  const apply=()=>{document.documentElement.dataset.theme=t;const b=$('tema'),l=t==='dark'?'Mudar para o tema claro':'Mudar para o tema escuro';b.innerHTML=IC[t];b.title=l;b.setAttribute('aria-label',l);try{localStorage.setItem('rastreador-tema',t)}catch(e){}};
+  apply();$('tema').addEventListener('click',()=>{t=t==='dark'?'light':'dark';apply()})}
 $('novo').addEventListener('click',()=>{if(mode==='aprender')setMode('editar');trocarCircuito();snap();circ=normalizar({nome:'Circuito novo',componentes:[{id:'V1',tipo:'fonte',x:-4.5,y:0,rot:90,tensao:9}]}).circ;sel=null;mode='editar';setTool('sel');changed()});
 $('exemplo').addEventListener('click',()=>{if(mode==='aprender')setMode('testar');trocarCircuito();snap();circ=normalizar(EXEMPLO).circ;sel=null;changed()});
 applyFloat();setTool('sel');changed();
