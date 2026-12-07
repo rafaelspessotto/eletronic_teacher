@@ -74,13 +74,14 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 <style>
 .float{position:absolute;z-index:5;left:12px;top:12px;width:min(350px,calc(100% - 24px));max-height:calc(100% - 24px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px #0003}
 .float[hidden]{display:none}
+.ffoot{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}.ffoot[hidden],.float.min .ffoot{display:none}
 .float.wide{width:min(410px,calc(100% - 24px))}
 .fh{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 14px;border-bottom:1px solid var(--line);cursor:grab;touch-action:none;user-select:none}
 .fh span{flex:1;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fh button{width:36px;height:36px;border:0;border-radius:8px;background:transparent;display:grid;place-items:center}
 .fh button:hover{background:var(--bg)}
 .float.min .fb{display:none}.float.min .fh{border-bottom:0}
-.fb{overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.fb{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
 .fb h2{margin:0;font-size:22px;line-height:1.1}
 .fb p{margin:0}
 .tag{font-size:13px;color:var(--mute);font-weight:600}
@@ -140,6 +141,7 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
         <button id="fmin" title="Minimizar" aria-label="Minimizar"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
         <button id="fclose" title="Esconder" aria-label="Esconder"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <div class="fb" id="insp"></div>
+      <div class="ffoot" id="ffoot" hidden></div>
     </div>
     <button class="paltab" id="paltab" hidden>Componentes</button>
   </div>

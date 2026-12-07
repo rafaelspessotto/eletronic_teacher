@@ -296,7 +296,7 @@ addEventListener('pointercancel',()=>{if(pdrag&&pdrag.el)pdrag.el.remove();pdrag
 const FL=$('float');let flState={x:12,y:12,min:false,hidden:false};try{Object.assign(flState,JSON.parse(localStorage.getItem('rastreador-janela')||'{}'))}catch(e){}
 function clampFloat(){const W=stage.clientWidth,H=stage.clientHeight,w=FL.offsetWidth||350;
   flState.x=Math.max(0,Math.min(flState.x,W-Math.min(w,W)));flState.y=Math.max(0,Math.min(flState.y,H-48));
-  FL.style.left=flState.x+'px';FL.style.top=flState.y+'px';FL.style.maxHeight=Math.max(120,H-flState.y-12)+'px'}
+  FL.style.left=flState.x+'px';FL.style.top=flState.y+'px';FL.style.maxHeight=Math.max(120,H-flState.y-12)+'px';FL.style.height=FL.classList.contains('tall')&&!flState.min?FL.style.maxHeight:''}
 function applyFloat(){FL.hidden=flState.hidden;FL.classList.toggle('min',flState.min);clampFloat();try{localStorage.setItem('rastreador-janela',JSON.stringify(flState))}catch(e){}}
 $('fmin').addEventListener('click',()=>{flState.min=!flState.min;applyFloat()});
 $('fclose').addEventListener('click',()=>{flState.hidden=true;applyFloat();renderToolbar()});
@@ -337,7 +337,7 @@ function readout(c){const r=sim.comp[c.id],cells=[];
   return`<div class="exp">${cells.map(([a,b])=>`<div>${a}<strong>${esc(b)}</strong></div>`).join('')}</div>`}
 const tx=(s,c)=>s.replace(/\{V\}/g,c.tipo==='fonte'?fmt(c.tensao):'').replace(/\{VF\}/g,fmt(vfOf(c),2));
 let lastSelKey='',renovado=null;
-function renderPanel(){const P=$('insp');FL.classList.remove('wide');if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
+function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall');FL.style.height='';$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
   $('ftitle').textContent=!sel?(mode==='testar'?'Como testar':'Como editar'):sel.k==='p'?'Pista '+sel.id:`${sel.id} · ${byId(sel.id)?TYPES[byId(sel.id).tipo].nome:''}`;
   if(!sel){P.innerHTML=mode==='testar'?`<div class="empty"><ol><li>Começa pela fonte de energia: mede se tem tensão.</li><li>Segue o caminho: o componente laranja é o próximo a testar.</li><li>Em cada um, responde: a energia chega? E passa para o outro lado?</li><li>Onde a energia chega mas não passa, encontraste o problema.</li></ol><button class="btn pri" data-act="next">Ir para o próximo a testar</button></div>`:
     `<div class="empty"><ol><li>Escolhe um componente na barra de cima e clica na placa.</li><li>Com “Desenhar pista”, clica num pino, faz os cantos e termina noutro pino.</li><li>Clica num componente para mudar os valores (cores da resistência, cor do LED, tensão da fonte…).</li><li>A corrente e as tensões atualizam-se sozinhas.</li></ol></div>`;return}
@@ -362,6 +362,7 @@ function renderPanel(){const P=$('insp');FL.classList.remove('wide');if(mode==='
     <button class="btn pri" data-act="next">Ir para o próximo a testar</button>`}
 const segB=v=>[['sim','Sim'],['nao','Não'],['','Não sei']].map(([k,l])=>`<button data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join('');
 const insp=$('insp');
+$('ffoot').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.dataset.act==='lprev')lessonGo(lstep-1);if(b.dataset.act==='lnext')lessonGo(lstep+1);$('insp').scrollTop=0});
 insp.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.la!==undefined){lessonAct(+b.dataset.la);return}if(b.dataset.act==='lprev'){lessonGo(lstep-1);return}if(b.dataset.act==='lnext'){lessonGo(lstep+1);return}
   const g=b.closest('.seg');if(g&&sel){const t=Tw(sel.id),q=g.dataset.q;t[q]=b.dataset.v;if(q==='chega'&&b.dataset.v!=='sim')t.passa='';save();TS=testState();buildFlow();styleAll();renderAll();return}
@@ -459,9 +460,9 @@ function lfill(h){return h.replace(/\{(\w+):(\w+)\}/g,(m,k,id)=>{const c=L_(id),
 function renderLesson(P){const s=STEPS[lstep];
   const warns=[...LHL.c].flatMap(id=>sim.comp[id]?sim.comp[id].warn.map(w=>`<p class="warn">${esc(id)}: ${esc(w)}</p>`):[]).join('');
   P.innerHTML=`<div class="tag">Passo ${lstep+1} de ${STEPS.length}</div><h2>${s.t}</h2><p>${lfill(s.h)}</p>${s.custom==='mm'?'<div id="mm"></div>':''}${warns}
-    ${s.acts?`<div><div class="tag" style="margin-bottom:6px">Experimenta</div><div class="chipset">${s.acts.map((a,i)=>`<button data-la="${i}">${a[0]}</button>`).join('')}</div></div>`:''}
-    <div class="row" style="justify-content:space-between"><button class="btn" data-act="lprev" ${lstep?'':'disabled'}>← Anterior</button><button class="btn pri" data-act="lnext" ${lstep<STEPS.length-1?'':'hidden'}>Seguinte →</button></div>`;
-  FL.classList.toggle('wide',!!s.custom);if(s.custom==='mm')mmMount()}
+    ${s.acts?`<div><div class="tag" style="margin-bottom:6px">Experimenta</div><div class="chipset">${s.acts.map((a,i)=>`<button data-la="${i}">${a[0]}</button>`).join('')}</div></div>`:''}`;
+  const ft=$('ffoot');ft.hidden=false;ft.innerHTML=(lstep?'<button class="btn" data-act="lprev">← Anterior</button>':'')+(lstep<STEPS.length-1?'<button class="btn pri" data-act="lnext" style="margin-left:auto">Seguinte →</button>':'');
+  FL.classList.add('wide','tall');clampFloat();if(s.custom==='mm')mmMount()}
 function lessonAct(i){const a=STEPS[lstep].acts[i][1];if(a==='editar'){trocarCircuito();const lc=circ;circ=userCirc;userCirc=null;mode='editar';snap();circ=lc;circ.nome='Circuito da aula';sel=null;setTool('sel');changed();return}
   if(a==='sair'){setMode('testar');return}a();changed()}
 function setMode(m){if(m===mode)return;guardarFicheiro(!recusou);if(mode==='aprender'&&userCirc){circ=userCirc;userCirc=null}mode=m;sel=null;setTool('sel');
