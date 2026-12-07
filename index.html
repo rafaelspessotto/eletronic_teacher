@@ -1114,6 +1114,7 @@ const STEPS=[
 ];
 function lessonGo(i){lstep=Math.max(0,Math.min(STEPS.length-1,i));const s=STEPS[lstep],c=JSON.parse(JSON.stringify(LBASE));if(s.setup)s.setup(c);
   if(flState.hidden||flState.min){flState.hidden=false;flState.min=false;flState.x=12;flState.y=12}applyFloat();renderToolbar();
+  if(!showV&&(s.etiquetas||/\{V:|etiqueta/i.test(s.h))){showV=true;syncV()}
   tClear();tSpeed=s.vel||1;circ=normalizar(c).circ;sel=null;LHL={c:new Set(s.hl.c),p:new Set(s.hl.p)};changed();if(s.tempo){timeRun=true;tLast=clock.getElapsedTime()}tUI()}
 function lfill(h){return h.replace(/\{(\w+):(\w+)\}/g,(m,k,id)=>{const c=L_(id),r=sim.comp[id];
   switch(k){case'V':return sim.tsolta[id]?'solta (sem tensão definida)':fmtV(sim.tv[id]||0);case'VS':return c?fmtV(c.tensao):'?';case'I':return r?fmtI(r.i):'0 mA';
