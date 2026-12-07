@@ -80,6 +80,10 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .hint{position:absolute;right:12px;top:12px;font-size:13px;color:var(--mute);background:color-mix(in srgb,var(--panel) 88%,transparent);padding:6px 10px;border-radius:8px;max-width:270px;pointer-events:none}
 #loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.tbox{position:absolute;right:12px;bottom:8px;z-index:4;display:flex;align-items:center;gap:2px;padding:3px 6px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 92%,transparent)}
+.tbox .ic{width:38px;height:38px}.tbox .ic[aria-pressed=true]{background:var(--cur);color:#15191b}
+.tsp{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;font-weight:700;font-size:13px}
+.legend{right:280px!important}
 .paltab{position:absolute;right:0;top:50%;transform:translateY(-50%);writing-mode:vertical-rl;padding:14px 8px;border:1px solid var(--line);border-right:0;border-radius:10px 0 0 10px;background:var(--panel);font-weight:700;font-size:14px;z-index:4}
 .paltab[hidden]{display:none}
 @media(max-width:600px){.hint{display:none}.stage{height:70dvh;min-height:380px}}
@@ -181,6 +185,12 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
       <div class="fb" id="insp"></div>
       <div class="ffoot" id="ffoot" hidden></div>
     </div>
+    <div class="tbox" id="tbox">
+      <button class="ic tip2" id="tplay" aria-label="Pôr o tempo a correr" data-tip="Simular no tempo: condensadores a carregar, pisca-piscas…"><svg class="i" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg></button>
+      <button class="ic tip2" id="treset" aria-label="Recomeçar do zero" data-tip="Recomeçar do zero (condensadores vazios)"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg></button>
+      <span id="tval" class="small" style="min-width:74px;font-variant-numeric:tabular-nums">t = 0 s</span>
+      <button class="tsp" id="tspeed" aria-label="Velocidade do tempo">1×</button>
+    </div>
     <button class="paltab" id="paltab" hidden>Painel</button>
   </div>
   <aside class="pal" id="pal">
@@ -220,6 +230,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 {
 /*MOTOR*/
 const EXEMPLO=/*EXEMPLO*/;
+const PISCA=/*PISCA*/;
 /*APP*/
 }
 </script>

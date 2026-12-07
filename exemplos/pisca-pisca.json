@@ -1,0 +1,42 @@
+{
+  "formato": "rastreador-corrente",
+  "versao": 1,
+  "nome": "Pisca-pisca com dois transístores",
+  "placa": { "largura": 12.4, "altura": 7.4 },
+  "componentes": [
+    { "id": "V1", "tipo": "fonte", "x": -5.5, "y": 0, "rot": 90, "tensao": 9 },
+    { "id": "RC1", "tipo": "resistencia", "x": -3.5, "y": -2.2, "rot": 90, "valor": 470 },
+    { "id": "LED1", "tipo": "led", "x": -3.5, "y": -0.8, "rot": 90, "cor": "vermelho" },
+    { "id": "Q1", "tipo": "npn", "x": -3.5, "y": 1.2, "rot": 270, "beta": 100 },
+    { "id": "RB1", "tipo": "resistencia", "x": -4.5, "y": -0.6, "rot": 90, "valor": 22000 },
+    { "id": "RC2", "tipo": "resistencia", "x": 3.5, "y": -2.2, "rot": 90, "valor": 470 },
+    { "id": "LED2", "tipo": "led", "x": 3.5, "y": -0.8, "rot": 90, "cor": "verde" },
+    { "id": "Q2", "tipo": "npn", "x": 3.5, "y": 1.2, "rot": 270, "beta": 100 },
+    { "id": "RB2", "tipo": "resistencia", "x": 4.5, "y": -0.6, "rot": 90, "valor": 27000 },
+    { "id": "C1", "tipo": "condensador", "x": -2, "y": 0.25, "rot": 0, "capacitancia": 0.000047, "variante": "eletrolitico", "tensao_max": 16 },
+    { "id": "C2", "tipo": "condensador", "x": 2, "y": -0.1, "rot": 180, "capacitancia": 0.000047, "variante": "eletrolitico", "tensao_max": 16 },
+    { "id": "W1", "tipo": "fio", "x": -1, "y": 0.25, "rot": 90 }
+  ],
+  "pistas": [
+    { "id": "P1", "pontos": [[-5.5, -0.9], [-5.5, -3], [5, -3]], "inicio": { "comp": "V1", "pino": 0 }, "fim": null },
+    { "id": "P2", "pontos": [[-5.5, 0.9], [-5.5, 3], [5, 3]], "inicio": { "comp": "V1", "pino": 1 }, "fim": null },
+    { "id": "P3", "pontos": [[-3.5, -3], [-3.5, -2.8]], "inicio": null, "fim": { "comp": "RC1", "pino": 0 } },
+    { "id": "P4", "pontos": [[-3.5, -1.6], [-3.5, -1.4]], "inicio": { "comp": "RC1", "pino": 1 }, "fim": { "comp": "LED1", "pino": 0 } },
+    { "id": "P5", "pontos": [[-3.5, -0.2], [-3.5, 0.7]], "inicio": { "comp": "LED1", "pino": 1 }, "fim": { "comp": "Q1", "pino": 2 } },
+    { "id": "P6", "pontos": [[-3.5, 1.7], [-3.5, 3]], "inicio": { "comp": "Q1", "pino": 0 }, "fim": null },
+    { "id": "P7", "pontos": [[-4.5, -1.2], [-4.5, -3]], "inicio": { "comp": "RB1", "pino": 0 }, "fim": null },
+    { "id": "P8", "pontos": [[-4.5, 0], [-4.5, 1.2], [-3.5, 1.2]], "inicio": { "comp": "RB1", "pino": 1 }, "fim": { "comp": "Q1", "pino": 1 } },
+    { "id": "P9", "pontos": [[3.5, -3], [3.5, -2.8]], "inicio": null, "fim": { "comp": "RC2", "pino": 0 } },
+    { "id": "P10", "pontos": [[3.5, -1.6], [3.5, -1.4]], "inicio": { "comp": "RC2", "pino": 1 }, "fim": { "comp": "LED2", "pino": 0 } },
+    { "id": "P11", "pontos": [[3.5, -0.2], [3.5, 0.7]], "inicio": { "comp": "LED2", "pino": 1 }, "fim": { "comp": "Q2", "pino": 2 } },
+    { "id": "P12", "pontos": [[3.5, 1.7], [3.5, 3]], "inicio": { "comp": "Q2", "pino": 0 }, "fim": null },
+    { "id": "P13", "pontos": [[4.5, -1.2], [4.5, -3]], "inicio": { "comp": "RB2", "pino": 0 }, "fim": null },
+    { "id": "P14", "pontos": [[4.5, 0], [4.5, 1.2], [3.5, 1.2]], "inicio": { "comp": "RB2", "pino": 1 }, "fim": { "comp": "Q2", "pino": 1 } },
+    { "id": "P15", "pontos": [[-3.5, 0.25], [-2.6, 0.25]], "inicio": null, "fim": { "comp": "C1", "pino": 0 } },
+    { "id": "P16", "pontos": [[-1.4, 0.25], [1, 0.25], [1, 1.2], [3.5, 1.2]], "inicio": { "comp": "C1", "pino": 1 }, "fim": { "comp": "Q2", "pino": 1 } },
+    { "id": "P17", "pontos": [[3.5, -0.1], [2.6, -0.1]], "inicio": null, "fim": { "comp": "C2", "pino": 0 } },
+    { "id": "P18", "pontos": [[1.4, -0.1], [-1, -0.1], [-1, -0.65]], "inicio": { "comp": "C2", "pino": 1 }, "fim": { "comp": "W1", "pino": 0 } },
+    { "id": "P19", "pontos": [[-1, 1.15], [-1, 1.2], [-3.5, 1.2]], "inicio": { "comp": "W1", "pino": 1 }, "fim": { "comp": "Q1", "pino": 1 } }
+  ],
+  "testes": {}
+}

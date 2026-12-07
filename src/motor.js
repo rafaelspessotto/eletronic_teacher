@@ -30,13 +30,17 @@ const TYPES={
   lampada:{nome:'Lâmpada',pref:'LP',half:.6,pinos:['a','b'],def:{tensao:6,potencia:0.6},
     desc:'Filamento que aquece e brilha com a corrente. Funciona nos dois sentidos.',
     how:'Desligada: modo Ω entre as pernas. Valor baixo (alguns ohms) está boa; OL quer dizer filamento partido.'},
+  npn:{nome:'Transístor NPN',pref:'Q',half:.5,pinos:['emissor (E)','base (B)','coletor (C)'],def:{beta:100},
+    desc:'Interruptor eletrónico: uma corrente pequena a entrar na base (B) deixa passar uma corrente muito maior do coletor (C) para o emissor (E). Sem corrente na base, fica desligado.',
+    how:'Com energia: entre base e emissor deve haver ~0,65 V quando está a conduzir. Coletor perto de 0 V (em relação ao emissor) quer dizer ligado a fundo; perto da tensão da fonte, desligado. Desligado do circuito: modo díodo entre base e emissor e entre base e coletor (~0,6 V num sentido, OL no outro).'},
   fio:{nome:'Fio / jumper',pref:'W',half:.9,pinos:['a','b'],def:{},
     desc:'Liga dois pontos. Idealmente não perde tensão nenhuma.',
     how:'Desligado: continuidade de ponta a ponta. Abana-o com cuidado: se o apito falha, está partido por dentro.'}
 };
 const RINT={fonte:.05,fio:.01,interruptor:.02,botao:.02,fusivel:.05},G_PISTA=1000,GMIN=1e-9,OPEN=1e-12;
 
-function pinPos(c,i){const h=TYPES[c.tipo].half,a=(c.rot||0)*Math.PI/180,lx=i?h:-h;return[c.x+lx*Math.cos(a),c.y+lx*Math.sin(a)]}
+const npins=c=>TYPES[c.tipo].pinos.length,pinIdx=c=>Array.from({length:npins(c)},(_,i)=>i);
+function pinPos(c,i){const h=TYPES[c.tipo].half,n=npins(c),a=(c.rot||0)*Math.PI/180,lx=n===2?(i?h:-h):-h+i*2*h/(n-1);return[c.x+lx*Math.cos(a),c.y+lx*Math.sin(a)]}
 const fmt=(n,d=1)=>{const r=Math.round(n*10**d)/10**d;return (Object.is(r,-0)?0:r).toLocaleString('pt-PT',{maximumFractionDigits:d})};
 const fmtV=v=>Math.abs(v)<.005?'0 V':fmt(v,Math.abs(v)<10?2:1)+' V';
 const fmtI=i=>{i=Math.abs(i);return i<1e-6?'0 mA':i<1?fmt(i*1000,i<.01?2:1)+' mA':fmt(i,2)+' A'};
@@ -66,7 +70,7 @@ function normalizar(j){const erros=[];
   (Array.isArray(j.pistas)?j.pistas:[]).forEach((p,n)=>{
     const pts=(p&&Array.isArray(p.pontos)?p.pontos:[]).filter(q=>Array.isArray(q)&&q.length>=2).map(q=>[+q[0]||0,+q[1]||0]);
     if(pts.length<2){erros.push(`Pista ${n+1}: precisa de pelo menos 2 pontos.`);return}
-    const ref=r=>r&&ids.has(String(r.comp))&&(r.pino===0||r.pino===1)?{comp:String(r.comp),pino:r.pino}:null;
+    const tp=Object.fromEntries(circ.componentes.map(c=>[c.id,c]));const ref=r=>r&&tp[String(r.comp)]&&Number.isInteger(r.pino)&&r.pino>=0&&r.pino<npins(tp[String(r.comp)])?{comp:String(r.comp),pino:r.pino}:null;
     circ.pistas.push({id:String(p.id||'P'+(circ.pistas.length+1)).slice(0,16),pontos:pts,inicio:ref(p.inicio),fim:ref(p.fim)})});
   if(j.testes&&typeof j.testes==='object')for(const k in j.testes)if(ids.has(k)){const t=j.testes[k]||{};
     circ.testes[k]={chega:['sim','nao'].includes(t.chega)?t.chega:'',passa:['sim','nao'].includes(t.passa)?t.passa:'',nota:String(t.nota||'').slice(0,500)}}
@@ -81,49 +85,64 @@ function solve(A,b){const n=b.length;for(let c=0;c<n;c++){let p=c;for(let r=c+1;
   if(p!==c){[A[p],A[c]]=[A[c],A[p]];[b[p],b[c]]=[b[c],b[p]]}const d=A[c][c];if(Math.abs(d)<1e-30)continue;
   for(let r=c+1;r<n;r++){const f=A[r][c]/d;if(!f)continue;const Ar=A[r],Ac=A[c];for(let k=c;k<n;k++)Ar[k]-=f*Ac[k];b[r]-=f*b[c]}}
   const x=new Float64Array(n);for(let r=n-1;r>=0;r--){let s=b[r];for(let k=r+1;k<n;k++)s-=A[r][k]*x[k];x[r]=Math.abs(A[r][r])<1e-30?0:s/A[r][r]}return x}
-function simular(circ){
+function simular(circ,opt={}){
   const key=(x,z)=>Math.round(x*100)+','+Math.round(z*100),map=new Map(),P=[];
   const node=(x,z)=>{const k=key(x,z);if(!map.has(k)){map.set(k,P.length);P.push([x,z])}return map.get(k)};
-  const C=circ.componentes,pins={};for(const c of C)pins[c.id]=[0,1].map(i=>{const p=pinPos(c,i);return node(p[0],p[1])});
-  const cand=[];for(const c of C)for(const i of[0,1])cand.push(pinPos(c,i));for(const t of circ.pistas)for(const q of t.pontos)cand.push(q);
+  const C=circ.componentes,pins={};for(const c of C)pins[c.id]=pinIdx(c).map(i=>{const p=pinPos(c,i);return node(p[0],p[1])});
+  const cand=[];for(const c of C)for(const i of pinIdx(c))cand.push(pinPos(c,i));for(const t of circ.pistas)for(const q of t.pontos)cand.push(q);
   const segs=[];
   for(const t of circ.pistas)for(let i=1;i<t.pontos.length;i++){const a=t.pontos[i-1],b=t.pontos[i],dx=b[0]-a[0],dz=b[1]-a[1],L2=dx*dx+dz*dz;if(L2<1e-6)continue;
     const cut=[];for(const q of cand){const u=((q[0]-a[0])*dx+(q[1]-a[1])*dz)/L2;if(u<=.001||u>=.999)continue;const px=a[0]+u*dx,pz=a[1]+u*dz;if(Math.hypot(q[0]-px,q[1]-pz)<.03)cut.push([u,q])}
     cut.sort((m,n)=>m[0]-n[0]);const pts=[a,...cut.map(c=>c[1]),b];
     for(let k=1;k<pts.length;k++){const na=node(pts[k-1][0],pts[k-1][1]),nb=node(pts[k][0],pts[k][1]);if(na!==nb)segs.push({trace:t.id,na,nb,pa:pts[k-1],pb:pts[k]})}}
   const N=P.length,fontes=C.filter(c=>c.tipo==='fonte'),gnd=fontes.length?pins[fontes[0].id][1]:-1;
-  const st={};for(const c of C)st[c.id]={on:false,blown:false};
+  const st={};for(const c of C){const p=opt.st&&opt.st[c.id];st[c.id]=p?{on:p.on,blown:false,ib:p.ib||0,sat:!!p.sat}:{on:false,blown:false,ib:0,sat:false}}const VBE=.65,GBE=1/100,GSAT=1/2,VSAT=.1;
   let V=new Float64Array(N);
   const gOf=c=>{const s=st[c.id];if(c.queimado&&c.tipo!=='fonte'&&c.tipo!=='fio')return OPEN;switch(c.tipo){
     case'resistencia':return 1/Math.max(1e-3,c.valor);case'lampada':return c.potencia/Math.max(.01,c.tensao*c.tensao);
     case'fonte':case'fio':return 1/RINT[c.tipo];case'interruptor':return c.ligado?1/RINT.interruptor:OPEN;case'botao':return c.premido?1/RINT.botao:OPEN;
-    case'fusivel':return s.blown?OPEN:1/RINT.fusivel;case'condensador':return OPEN;
+    case'fusivel':return s.blown?OPEN:1/RINT.fusivel;case'condensador':return opt.dt?c.capacitancia/opt.dt:OPEN;
     case'led':return s.on?1/8:OPEN;case'diodo':return s.on?1/.3:OPEN}return OPEN};
-  const offOf=c=>c.tipo==='fonte'?c.tensao:(c.tipo==='led'||c.tipo==='diodo')&&st[c.id].on?vfOf(c):0;
-  const cur=c=>{const [a,b]=pins[c.id];return gOf(c)*(V[a]-V[b]-offOf(c))};
+  const offOf=c=>c.tipo==='fonte'?c.tensao:c.tipo==='condensador'&&opt.dt?((opt.vc&&opt.vc[c.id])||0):(c.tipo==='led'||c.tipo==='diodo')&&st[c.id].on?vfOf(c):0;
+  const icOf=c=>{const s=st[c.id],[e,,k]=pins[c.id];if(c.queimado)return 0;return s.sat?GSAT*(V[k]-V[e]-VSAT):c.beta*s.ib};
+  const cur=c=>{if(c.tipo==='npn')return icOf(c);const [a,b]=pins[c.id];return gOf(c)*(V[a]-V[b]-offOf(c))};
   for(let pass=0;pass<12&&N;pass++){
   for(let it=0;it<80;it++){
     const A=Array.from({length:N},()=>new Float64Array(N)),I=new Float64Array(N);
     const stamp=(a,b,g)=>{A[a][a]+=g;A[b][b]+=g;A[a][b]-=g;A[b][a]-=g};
     for(let k=0;k<N;k++)A[k][k]+=GMIN;if(gnd>=0)A[gnd][gnd]+=1e6;
     for(const s of segs)stamp(s.na,s.nb,G_PISTA);
-    for(const c of C){const [a,b]=pins[c.id];if(a===b)continue;const g=gOf(c),o=offOf(c);stamp(a,b,g);if(o){I[a]+=g*o;I[b]-=g*o}}
+    for(const c of C){if(c.tipo==='npn'){const s=st[c.id],[e,b,k]=pins[c.id];if(c.queimado)continue;
+        if(b!==e&&s.on){stamp(b,e,GBE);I[b]+=GBE*VBE;I[e]-=GBE*VBE}else if(b!==e)stamp(b,e,OPEN);
+        if(k!==e){if(s.sat){stamp(k,e,GSAT);I[k]+=GSAT*VSAT;I[e]-=GSAT*VSAT}else{stamp(k,e,1e-7);const ic=c.beta*s.ib;I[k]-=ic;I[e]+=ic}}continue}
+      const [a,b]=pins[c.id];if(a===b)continue;const g=gOf(c),o=offOf(c);stamp(a,b,g);if(o){I[a]+=g*o;I[b]-=g*o}}
     V=solve(A,I);let changed=false;
     for(const c of C){const s=st[c.id],[a,b]=pins[c.id];
       if(c.tipo==='led'||c.tipo==='diodo'){const i=cur(c);if(s.on&&i< -1e-9){s.on=false;changed=true}else if(!s.on&&!s.lock&&V[a]-V[b]>vfOf(c)+1e-6){s.on=true;changed=true}}
-      if(c.tipo==='fusivel'&&!s.blown&&Math.abs(cur(c))>c.corrente){s.blown=true;changed=true}}
+      if(c.tipo==='fusivel'&&!s.blown&&Math.abs(cur(c))>c.corrente){s.blown=true;changed=true}
+      if(c.tipo==='npn'&&!c.queimado){const [e,b,k]=pins[c.id],vbe=V[b]-V[e];
+        if(s.on&&GBE*(vbe-VBE)< -1e-9){s.on=false;changed=true}else if(!s.on&&!s.lock&&vbe>VBE+1e-6){s.on=true;changed=true}
+        const ib=s.on?Math.max(0,GBE*(vbe-VBE)):0;if(Math.abs(ib-s.ib)>1e-9+1e-4*ib){s.ib=it>40?(s.ib+ib)/2:ib;changed=true}
+        if(!s.sat&&V[k]-V[e]<VSAT&&c.beta*s.ib>1e-9){s.sat=true;changed=true}else if(s.sat&&GSAT*(V[k]-V[e]-VSAT)>c.beta*s.ib+1e-9){s.sat=false;changed=true}}}
     if(!changed)break}
   /* díodo "ligado" mas sem corrente a sério (circuito aberto à frente): desliga-o e volta a calcular */
   let any=false;for(const c of C)if((c.tipo==='led'||c.tipo==='diodo')&&st[c.id].on&&Math.abs(cur(c))<1e-6){st[c.id].on=false;st[c.id].lock=true;any=true}
+  for(const c of C)if(c.tipo==='npn'&&st[c.id].on&&st[c.id].ib<1e-9){st[c.id].on=false;st[c.id].lock=true;st[c.id].ib=0;any=true}
   if(!any)break}
   /* resultados */
   const uf=Array.from({length:N},(_,i)=>i),find=i=>{while(uf[i]!==i)i=uf[i]=uf[uf[i]];return i};for(const s of segs)uf[find(s.na)]=find(s.nb);
   /* nós "soltos": sem caminho condutor até ao − da fonte (a tensão deles é indefinida) */
   const u2=Array.from({length:N},(_,i)=>i),f2=i=>{while(u2[i]!==i)i=u2[i]=u2[u2[i]];return i},j2=(x,y)=>{u2[f2(x)]=f2(y)};
-  for(const s of segs)j2(s.na,s.nb);for(const c of C){const [x,y]=pins[c.id];if(x!==y&&gOf(c)>1e-6)j2(x,y)}
+  for(const s of segs)j2(s.na,s.nb);for(const c of C){if(c.tipo==='npn'){const s=st[c.id],[e,b,k]=pins[c.id];if(s.on)j2(b,e);if(s.sat||s.ib>1e-9)j2(k,e);continue}const [x,y]=pins[c.id];if(x!==y&&gOf(c)>1e-6)j2(x,y)}
   const solto=n=>gnd<0||f2(n)!==f2(gnd);
   const comp={},avisos=[];
-  for(const c of C){const [a,b]=pins[c.id],i=a===b?0:cur(c),va=V[a]||0,vb=V[b]||0,w=[],s=st[c.id];
+  for(const c of C){if(c.tipo==='npn'){const s=st[c.id],[e,b,k]=pins[c.id],w=[],ic=c.queimado?0:icOf(c),vc=V[k]||0,ve=V[e]||0,vbb=V[b]||0;
+      const r={va:vc,vb:ve,i:ic,ib:s.on?s.ib:0,v:[ve,vbb,vc],nets:[find(k),find(e)],nets3:[find(e),find(b),find(k)],nodes:[k,e],on:s.on,warn:w,p:Math.max(0,(vc-ve)*ic),
+        solto:[solto(k),solto(e)],modo:c.queimado?'queimado':!s.on||s.ib<1e-9?'corte':s.sat?'saturação':'ativo'};
+      if(ic>.1)w.push(`Passam ${fmtI(ic)} pelo coletor, acima dos 100 mA que um transístor pequeno (BC547) aguenta. Põe uma resistência maior no coletor.`);
+      r.queima=!c.queimado&&ic>.2;if(c.queimado){w.length=0;w.push('Queimado: passou demasiada corrente pelo coletor. Corrige a causa antes de o renovar.')}
+      comp[c.id]=r;avisos.push(...w.map(t=>[c.id,t]));continue}
+    const [a,b]=pins[c.id],i=a===b?0:cur(c),va=V[a]||0,vb=V[b]||0,w=[],s=st[c.id];
     const r={va,vb,i,nets:[find(a),find(b)],nodes:[a,b],on:s.on,blown:s.blown,warn:w,p:0,solto:[solto(a),solto(b)]};const fl=r.solto[0]||r.solto[1];
     if(a!==b&&find(a)===find(b)&&c.tipo!=='fio'){r.bypass=true;w.push(`As duas pernas estão ligadas pela mesma pista, que continua inteira por baixo. A corrente vai pelo cobre e não passa pelo ${c.id}: é como se ele não existisse. Na vida real terias de cortar a pista entre as pernas.`)}
     if(c.tipo==='fonte'){r.i=-i;r.p=-i*c.tensao;if(-i>3)w.push(`Curto-circuito! A fonte está a dar ${fmtI(-i)}. Na vida real aquece, derrete fios ou rebenta a pilha.`)}
@@ -134,7 +153,7 @@ function simular(circ){
       else if(!fl&&!s.on&&va-vb>.05)w.push(`Recebe só ${fmtV(va-vb)} e precisa de ~${fmt(vf)} V para acender. Isto não é avaria: a tensão não chega.`)}
     if(c.tipo==='diodo'&&!fl&&va-vb< -.5)w.push('Está a bloquear (ligado do cátodo para o ânodo). Se era para conduzir, está ao contrário.');
     if(c.tipo==='condensador'){const dv=va-vb;r.carga=dv;
-      if(!fl&&c.variante==='eletrolitico'&&dv< -.5)w.push('Eletrolítico ligado ao contrário (o − está na tensão mais alta). Na vida real aquece e pode rebentar!');
+      if(!fl&&c.variante==='eletrolitico'&&dv< -1)w.push('Eletrolítico ligado ao contrário (o − está na tensão mais alta). Na vida real aquece e pode rebentar!');
       if(!fl&&Math.abs(dv)>c.tensao_max)w.push(`Tem ${fmtV(Math.abs(dv))} aos terminais, acima dos ${fmt(c.tensao_max)} V que aguenta. Usa um condensador de tensão maior.`);
     }
     r.queima=!c.queimado&&((c.tipo==='fusivel'&&s.blown)||(c.tipo==='led'&&i>.05)||(c.tipo==='resistencia'&&r.p>2*c.potencia));
@@ -143,5 +162,6 @@ function simular(circ){
       resistencia:`Queimada: teve de dissipar muito mais do que os ${fmt(c.potencia,2)} W que aguenta. Usa uma resistência de mais potência ou de mais ohms antes de a renovar.`})[c.tipo]||'Queimado.')}
     comp[c.id]=r;avisos.push(...w.map(t=>[c.id,t]))}
   const tv={},tsolta={};for(const t of circ.pistas){const q=t.pontos[0];const n=map.get(key(q[0],q[1]));tv[t.id]=n===undefined?0:V[n];tsolta[t.id]=n===undefined||solto(n)}
-  return{tsolta,P,V,segs:segs.map(s=>({...s,i:G_PISTA*(V[s.na]-V[s.nb]),net:find(s.na)})),comp,avisos,tv,pins,netOf:n=>find(n),gnd:gnd>=0?find(gnd):-1}}
+  const stOut={};for(const c of C)stOut[c.id]={on:st[c.id].on,ib:st[c.id].ib,sat:st[c.id].sat};
+  return{st:stOut,tsolta,P,V,segs:segs.map(s=>({...s,i:G_PISTA*(V[s.na]-V[s.nb]),net:find(s.na)})),comp,avisos,tv,pins,netOf:n=>find(n),gnd:gnd>=0?find(gnd):-1}}
 /* ===== FIM MOTOR ===== */
