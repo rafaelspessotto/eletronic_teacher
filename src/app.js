@@ -41,7 +41,7 @@ function testState(){
       if(t.passa==='nao')msgs.push(['bad',`${c.id} não tem tensão: ${FALHA.fonte}. Sem fonte, nada mais funciona.`]);
       if(!t.passa&&!next)next=c;continue}
     if(t.chega==='sim'&&t.passa==='sim'){status[c.id]='ok';continue}
-    if(t.chega==='sim'&&t.passa==='nao'){
+    if(t.chega==='sim'&&(t.passa||'nao')==='nao'){
       if(Math.abs(r.i)<1e-5){status[c.id]='ok';msgs.push(['warn',`${c.id}: a energia chega mas não passa, e o simulador prevê o mesmo (${porqueNao(c,r)}). Não é avaria.`])}
       else{status[c.id]='bad';msgs.push(['bad',`${c.id}: a energia chega mas não passa. Suspeito principal: ${FALHA[c.tipo]}.`])}continue}
     if(t.chega==='nao'&&reached.has(a)){status[c.id]='bad';msgs.push(['bad',`A energia está na pista antes de ${c.id}, mas não chega ao ${c.id}. O problema está na solda ou na pista dessa ligação.`]);continue}
@@ -456,7 +456,7 @@ function renderPanel0(){const P=$('insp');FL.classList.remove('wide','tall','big
     <div><div class="tag" style="margin-bottom:6px">Valores esperados (em relação ao − da fonte)</div><div id="rdo">${readout(c)}</div></div>${['condensador','microfone','altifalante','motor'].includes(c.tipo)?tCtl():''}${warns}
     <div class="tsec"><div class="tag">Testar ${esc(c.id)}</div>
     ${isF?'':`<div class="qrow"><span>A energia chega à entrada?</span>${qSw('chega',t.chega)}</div>`}
-    <div class="qrow ${!isF&&t.chega!=='sim'?'off':''}"><span>${isF?`A fonte tem tensão (perto de ${fmt(c.tensao)} V)?`:'A corrente passa e sai do outro lado?'}${isF?'':`<br><span class="small" style="font-weight:400;visibility:${t.chega!=='sim'?'visible':'hidden'}">Responde primeiro à de cima: só dá para saber se passa depois de a energia chegar.</span>`}</span>${qSw('passa',t.passa)}</div>
+    <div class="qrow ${!isF&&t.chega!=='sim'?'off':''}"><span>${isF?`A fonte tem tensão (perto de ${fmt(c.tensao)} V)?`:'A corrente passa e sai do outro lado?'}</span>${qSw('passa',t.passa)}</div>${isF?'':`<p class="small" style="margin:-6px 0 0;visibility:${t.chega!=='sim'?'visible':'hidden'}">Responde primeiro à de cima: só dá para saber se passa depois de a energia chegar.</p>`}
     <details><summary>Como testar com o multímetro</summary><p>${esc(tx(ty.how,c))}</p></details>
     <label class="q"><span>As tuas notas</span><textarea id="nota" rows="2" placeholder="Ex.: medi 8,7 V na entrada">${esc(t.nota)}</textarea></label>
     <button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>
