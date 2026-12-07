@@ -362,7 +362,7 @@ addEventListener('pointerup',e=>{if(!pdrag)return;const d=pdrag;pdrag=null;ghost
 addEventListener('pointercancel',()=>{if(pdrag&&pdrag.el)pdrag.el.remove();pdrag=null;ghost.visible=false});
 /* janela flutuante */
 const FL=$('float');let flState={x:12,y:12,min:false,hidden:false};try{Object.assign(flState,JSON.parse(localStorage.getItem('rastreador-janela')||'{}'))}catch(e){}
-function clampFloat(){const W=stage.clientWidth,H=stage.clientHeight,w=FL.offsetWidth||350;
+function clampFloat(){const fk=FL.classList.contains('big')?'wB':'wN';FL.style.width=flState[fk]?Math.min(flState[fk],stage.clientWidth-24)+'px':'';const W=stage.clientWidth,H=stage.clientHeight,w=FL.offsetWidth||350;
   flState.x=Math.max(0,Math.min(flState.x,W-Math.min(w,W)));flState.y=Math.max(0,Math.min(flState.y,H-48));
   FL.style.left=flState.x+'px';FL.style.top=flState.y+'px';FL.style.maxHeight=Math.max(120,H-flState.y-12)+'px';FL.style.height=FL.classList.contains('tall')&&!flState.min?FL.style.maxHeight:''}
 function applyFloat(){FL.hidden=flState.hidden;FL.classList.toggle('min',flState.min);clampFloat();try{localStorage.setItem('rastreador-janela',JSON.stringify(flState))}catch(e){}}
@@ -377,6 +377,12 @@ $('fh').addEventListener('dblclick',e=>{if(!e.target.closest('button')){flState.
 new ResizeObserver(()=>clampFloat()).observe(stage);
 $('jsonBtn').addEventListener('click',()=>{tabs_[mode]='json';setPal(false)});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tabs_[mode]=b.dataset.tab;renderToolbar()}});
+/* pega para alargar / estreitar a janela flutuante */
+{const rz=$('frs');let d0=null;const key=()=>FL.classList.contains('big')?'wB':'wN';
+  rz.addEventListener('pointerdown',e=>{d0={x:e.clientX,w:FL.offsetWidth};rz.classList.add('on');rz.setPointerCapture(e.pointerId);e.preventDefault()});
+  rz.addEventListener('pointermove',e=>{if(!d0)return;const w=Math.round(Math.max(280,Math.min(stage.clientWidth-flState.x-12,d0.w+e.clientX-d0.x)));flState[key()]=w;FL.style.width=w+'px'});
+  rz.addEventListener('pointerup',()=>{if(!d0)return;d0=null;rz.classList.remove('on');applyFloat()});
+  rz.addEventListener('dblclick',()=>{delete flState[key()];applyFloat()})}
 /* pega para alargar / estreitar o painel lateral */
 {const pal=$('pal'),rz=$('rsz');let w0=null;try{const w=+localStorage.getItem('rastreador-largura');if(w>=240)pal.style.setProperty('--side',w+'px')}catch(e){}
   rz.addEventListener('pointerdown',e=>{w0={x:e.clientX,w:pal.offsetWidth};rz.classList.add('on');rz.setPointerCapture(e.pointerId);e.preventDefault()});
@@ -429,7 +435,7 @@ function readout(c){const r=sim.comp[c.id],cells=[];
   return`<div class="exp">${cells.map(([a,b])=>`<div>${a}<strong>${esc(b)}</strong></div>`).join('')}</div>`}
 const tx=(s,c)=>s.replace(/\{Z\}/g,c.tipo==='altifalante'?fmt(c.impedancia):'').replace(/\{V\}/g,c.tipo==='fonte'?fmt(c.tensao):'').replace(/\{VF\}/g,fmt(vfOf(c),2));
 let lastSelKey='',renovado=null;
-function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall','big');FL.style.height='';$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
+function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall','big');FL.style.height='';clampFloat();$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
   $('ftitle').textContent=!sel?(mode==='testar'?'Como testar':'Como editar'):sel.k==='p'?'Pista '+sel.id:`${sel.id} · ${byId(sel.id)?TYPES[byId(sel.id).tipo].nome:''}`;
   if(!sel){P.innerHTML=mode==='testar'?`<div class="empty"><ol><li>Começa pela fonte de energia: mede se tem tensão.</li><li>Segue o caminho: o componente laranja é o próximo a testar.</li><li>Em cada um, responde: a energia chega? E passa para o outro lado?</li><li>Onde a energia chega mas não passa, encontraste o problema.</li></ol><button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>`:
     `<div class="empty"><ol><li>Escolhe um componente na barra de cima e clica na placa.</li><li>Com “Desenhar pista”, clica num pino, faz os cantos e termina noutro pino.</li><li>Clica num componente para mudar os valores (cores da resistência, cor do LED, tensão da fonte…).</li><li>A corrente e as tensões atualizam-se sozinhas.</li></ol></div>`;return}

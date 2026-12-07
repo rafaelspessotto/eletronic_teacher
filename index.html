@@ -109,7 +109,12 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .ffoot{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}.ffoot[hidden],.float.min .ffoot{display:none}
 .float.wide{width:min(410px,calc(100% - 24px))}
 .float.big{width:min(820px,calc(100% - 24px))}
-@media (min-width:900px){.float.big #mm{display:grid;grid-template-columns:minmax(240px,300px) 1fr;gap:20px;align-items:start}.float.big #mm .mmsvg{position:sticky;top:0}}
+.float{container-type:inline-size}
+.frs{position:absolute;top:14px;bottom:14px;right:-5px;width:10px;cursor:ew-resize;z-index:2;touch-action:none}
+.frs::after{content:"";position:absolute;top:50%;left:3px;width:4px;height:44px;margin-top:-22px;border-radius:2px;background:var(--line);opacity:0;transition:opacity .15s}
+.float:hover .frs::after,.frs.on::after{opacity:1}.frs.on::after{background:var(--cur)}
+.float.min .frs{display:none}
+@container (min-width:620px){.float.big #mm{display:grid;grid-template-columns:minmax(240px,300px) 1fr;gap:20px;align-items:start}.float.big #mm .mmsvg{position:sticky;top:0}}
 .fh{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 14px;border-bottom:1px solid var(--line);cursor:grab;touch-action:none;user-select:none}
 .fh span{flex:1;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fh button{width:36px;height:36px;border:0;border-radius:8px;background:transparent;display:grid;place-items:center}
@@ -196,6 +201,7 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
     <div class="hint" id="hint"></div>
     <div class="legend" id="legend"></div>
     <div class="float" id="float">
+      <div class="frs" id="frs" role="separator" aria-orientation="vertical" aria-label="Alargar ou estreitar a janela" title="Arrasta para mudar a largura (duplo clique repõe)"></div>
       <div class="fh" id="fh"><span id="ftitle">Informação</span>
         <button id="fmin" title="Minimizar" aria-label="Minimizar"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
         <button id="fclose" title="Esconder" aria-label="Esconder"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -875,7 +881,7 @@ addEventListener('pointerup',e=>{if(!pdrag)return;const d=pdrag;pdrag=null;ghost
 addEventListener('pointercancel',()=>{if(pdrag&&pdrag.el)pdrag.el.remove();pdrag=null;ghost.visible=false});
 /* janela flutuante */
 const FL=$('float');let flState={x:12,y:12,min:false,hidden:false};try{Object.assign(flState,JSON.parse(localStorage.getItem('rastreador-janela')||'{}'))}catch(e){}
-function clampFloat(){const W=stage.clientWidth,H=stage.clientHeight,w=FL.offsetWidth||350;
+function clampFloat(){const fk=FL.classList.contains('big')?'wB':'wN';FL.style.width=flState[fk]?Math.min(flState[fk],stage.clientWidth-24)+'px':'';const W=stage.clientWidth,H=stage.clientHeight,w=FL.offsetWidth||350;
   flState.x=Math.max(0,Math.min(flState.x,W-Math.min(w,W)));flState.y=Math.max(0,Math.min(flState.y,H-48));
   FL.style.left=flState.x+'px';FL.style.top=flState.y+'px';FL.style.maxHeight=Math.max(120,H-flState.y-12)+'px';FL.style.height=FL.classList.contains('tall')&&!flState.min?FL.style.maxHeight:''}
 function applyFloat(){FL.hidden=flState.hidden;FL.classList.toggle('min',flState.min);clampFloat();try{localStorage.setItem('rastreador-janela',JSON.stringify(flState))}catch(e){}}
@@ -890,6 +896,12 @@ $('fh').addEventListener('dblclick',e=>{if(!e.target.closest('button')){flState.
 new ResizeObserver(()=>clampFloat()).observe(stage);
 $('jsonBtn').addEventListener('click',()=>{tabs_[mode]='json';setPal(false)});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tabs_[mode]=b.dataset.tab;renderToolbar()}});
+/* pega para alargar / estreitar a janela flutuante */
+{const rz=$('frs');let d0=null;const key=()=>FL.classList.contains('big')?'wB':'wN';
+  rz.addEventListener('pointerdown',e=>{d0={x:e.clientX,w:FL.offsetWidth};rz.classList.add('on');rz.setPointerCapture(e.pointerId);e.preventDefault()});
+  rz.addEventListener('pointermove',e=>{if(!d0)return;const w=Math.round(Math.max(280,Math.min(stage.clientWidth-flState.x-12,d0.w+e.clientX-d0.x)));flState[key()]=w;FL.style.width=w+'px'});
+  rz.addEventListener('pointerup',()=>{if(!d0)return;d0=null;rz.classList.remove('on');applyFloat()});
+  rz.addEventListener('dblclick',()=>{delete flState[key()];applyFloat()})}
 /* pega para alargar / estreitar o painel lateral */
 {const pal=$('pal'),rz=$('rsz');let w0=null;try{const w=+localStorage.getItem('rastreador-largura');if(w>=240)pal.style.setProperty('--side',w+'px')}catch(e){}
   rz.addEventListener('pointerdown',e=>{w0={x:e.clientX,w:pal.offsetWidth};rz.classList.add('on');rz.setPointerCapture(e.pointerId);e.preventDefault()});
@@ -942,7 +954,7 @@ function readout(c){const r=sim.comp[c.id],cells=[];
   return`<div class="exp">${cells.map(([a,b])=>`<div>${a}<strong>${esc(b)}</strong></div>`).join('')}</div>`}
 const tx=(s,c)=>s.replace(/\{Z\}/g,c.tipo==='altifalante'?fmt(c.impedancia):'').replace(/\{V\}/g,c.tipo==='fonte'?fmt(c.tensao):'').replace(/\{VF\}/g,fmt(vfOf(c),2));
 let lastSelKey='',renovado=null;
-function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall','big');FL.style.height='';$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
+function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall','big');FL.style.height='';clampFloat();$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
   $('ftitle').textContent=!sel?(mode==='testar'?'Como testar':'Como editar'):sel.k==='p'?'Pista '+sel.id:`${sel.id} · ${byId(sel.id)?TYPES[byId(sel.id).tipo].nome:''}`;
   if(!sel){P.innerHTML=mode==='testar'?`<div class="empty"><ol><li>Começa pela fonte de energia: mede se tem tensão.</li><li>Segue o caminho: o componente laranja é o próximo a testar.</li><li>Em cada um, responde: a energia chega? E passa para o outro lado?</li><li>Onde a energia chega mas não passa, encontraste o problema.</li></ol><button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>`:
     `<div class="empty"><ol><li>Escolhe um componente na barra de cima e clica na placa.</li><li>Com “Desenhar pista”, clica num pino, faz os cantos e termina noutro pino.</li><li>Clica num componente para mudar os valores (cores da resistência, cor do LED, tensão da fonte…).</li><li>A corrente e as tensões atualizam-se sozinhas.</li></ol></div>`;return}
