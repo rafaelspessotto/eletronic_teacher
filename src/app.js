@@ -192,7 +192,7 @@ function makeComp(c,r){const g=new THREE.Group(),h=TYPES[c.tipo].half;g.position
 let spk3d={},mot3d={};
 function build(){clearBoard();pick=[];comp3d={};trace3d={};traceLbl={};spk3d={};mot3d={};
   pcb.scale.set(circ.placa.largura,1,circ.placa.altura);pcb.material.color.setHex(PLACA_CORES[circ.placa.cor]||PLACA_CORES.verde);
-  for(const t of circ.textos||[]){const tm=textoMesh(t,sel&&sel.k==='t'&&sel.id===t.id);board.add(tm);pick.push(tm)}{const d=circ.placa.largura+'x'+circ.placa.altura;if(d!==lastDims){const first=!lastDims;lastDims=d;if(!first||camF()>1.05)fitCam(false)}}
+  for(const t of circ.textos||[]){const tm=textoMesh(t,sel&&sel.k==='t'&&sel.id===t.id);board.add(tm);pick.push(tm)}{const d=circ.placa.largura+'x'+circ.placa.altura;if(d!==lastDims){lastDims=d;fitCam(false)}}
   for(const c of circ.componentes){const o=makeComp(c,sim.comp[c.id]);comp3d[c.id]=o;pick.push(o.g)}
   for(const t of circ.pistas){const sel_=sel&&sel.k==='p'&&sel.id===t.id;const hlp=mode==='aprender'&&LHL.p.has(t.id);const mat=M(sel_?0xffe08a:hlp?0xffc21a:0xc98a3c,{metalness:.6,roughness:.35});trace3d[t.id]=mat;let best=null,bl=-1;
     for(let i=1;i<t.pontos.length;i++){const a=V3(t.pontos[i-1][0],t.pontos[i-1][1],.012),b=V3(t.pontos[i][0],t.pontos[i][1],.012),d=a.distanceTo(b);if(d<1e-4)continue;
@@ -295,7 +295,14 @@ function rodar(){if(sel.k==='t'){const t=byTx(sel.id);edit(()=>{t.rot=((t.rot||0
 /* vistas */
 let camTo=null,flipTo=0;
 const camF=()=>Math.max(circ.placa.largura/12.4,circ.placa.altura/7.4,.6);let lastDims='';
-function fitCam(top){const f=camF();ctr.maxDistance=40*Math.max(1,f);camTo=top?new THREE.Vector3(0,17.5*f,.01):new THREE.Vector3(0,11*f,12.5*f);ctr.target.set(0,0,0)}
+/* parte da placa tapada pela janela flutuante (à esquerda): a imagem é deslocada para a placa ficar no meio do espaço livre */
+function tapado(){const W=stage.clientWidth;if(FL.hidden||flState.min)return 0;const r=FL.offsetLeft+FL.offsetWidth;return FL.offsetLeft<W*.25&&r<W*.75?r:0}
+let vShift=0;
+function viewShift(){const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;const want=tapado()/2;vShift+=(want-vShift)*.2;if(Math.abs(want-vShift)<.5)vShift=want;
+  if(Math.abs(vShift)<.5){if(cam.view&&cam.view.enabled){cam.clearViewOffset()}return}cam.setViewOffset(W,H,-vShift,0,W,H)}
+function fitCam(top){const L=circ.placa.largura,A=circ.placa.altura,W=stage.clientWidth||800,H=stage.clientHeight||500,t=Math.tan(cam.fov*Math.PI/360),asp=Math.max(.3,(W-tapado())/H);
+  const d=Math.max(L/2*1.08/(t*asp),A/2*1.08/t)+.3;ctr.maxDistance=Math.max(40,d*3);ctr.target.set(0,0,0);
+  if(top)camTo=new THREE.Vector3(0,d,.01);else{const v=new THREE.Vector3(0,11,12.5).normalize().multiplyScalar(d*1.2);camTo=v}}
 document.querySelectorAll('[data-cam]').forEach(b=>b.addEventListener('click',()=>fitCam(b.dataset.cam==='top')));
 $('flip').addEventListener('click',()=>{flipTo=flipTo?0:Math.PI;if(flipTo){drawing=null;setTool('sel')}hintUpdate()});
 const syncV=()=>{$('tensoes').setAttribute('aria-pressed',String(showV));$('tensoes').title=showV?'Etiquetas de tensão: ligadas (clica para desligar). Com o rato por cima vês sempre a tensão.':'Etiquetas de tensão: desligadas (clica para ligar). Com o rato por cima vês sempre a tensão.'};syncV();
@@ -304,7 +311,7 @@ new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.
 if(stage.clientWidth<500)cam.position.set(0,15,16);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,mtx=new THREE.Matrix4(),tmp=new THREE.Vector3(),clock=new THREE.Clock();
 board.add(dots);board.add(dotsS);board.add(smokeG);board.add(hoverG);
-renderer.setAnimationLoop(()=>{const t=clock.getElapsedTime();if(timeRun){tTick(t-tLast);tLive(t)}motAnim(t-tLast);tLast=t;
+renderer.setAnimationLoop(()=>{const t=clock.getElapsedTime();viewShift();if(timeRun){tTick(t-tLast);tLive(t)}motAnim(t-tLast);tLast=t;
   if(camTo){cam.position.lerp(camTo,.12);if(cam.position.distanceTo(camTo)<.05)camTo=null}
   board.rotation.z+=(flipTo-board.rotation.z)*.1;ctr.update();
   let n=0,ns=0;for(const f of flow){const st=f.sp===0;for(let k=0;k<f.n&&(st?ns:n)<MAXD;k++){const x=(((reduce?0:t)*f.sp/f.len)+k/f.n)%1*f.len;let i=1;while(i<f.L.length-1&&f.L[i]<x)i++;
@@ -417,7 +424,7 @@ function fieldsFor(c){const f=[];const sel_=(k,opts,lab)=>f.push(`<label class="
   const chips=(k,vals)=>f.push(`<div class="chipset">${vals.map(([v,t])=>`<button data-set="${k}" data-v="${v}">${t}</button>`).join('')}</div>`);
   switch(c.tipo){
   case'fonte':inp('tensao','Tensão (V)',c.tensao);chips('tensao',[[3,'3 V · 2 AA'],[4.5,'4,5 V · 3 AA'],[5,'5 V · USB'],[9,'9 V'],[12,'12 V']]);break;
-  case'resistencia':f.push(`<div id="rc" data-rcid="${esc(c.id)}" style="display:flex;flex-direction:column;gap:12px"></div>`);sel_('potencia',[[.125,'1/8 W'],[.25,'1/4 W (a mais comum)'],[.5,'1/2 W'],[1,'1 W'],[2,'2 W']],'Potência que aguenta');break;
+  case'resistencia':f.push(`<div id="rc" data-rcid="${esc(c.id)}" style="display:flex;flex-direction:column;gap:12px"></div>`);sel_('potencia',[[.125,'1/8 W'],[.25,'1/4 W (a mais comum)'],[.5,'1/2 W'],[1,'1 W'],[2,'2 W']],'Potência que aguenta');{const rr=sim&&sim.comp[c.id];f.push(`<p class="small" style="margin:-4px 0 0">Não muda os ohms: diz só quanto calor ela aguenta antes de aquecer. Agora está a gastar ${rr?(rr.p<.01?fmt(rr.p*1000,1)+' mW':fmt(rr.p,2)+' W'):'—'}${rr&&rr.p>c.potencia?' (a mais!)':''}.</p>`)}break;
   case'led':sel_('cor',Object.entries(LED_CORES).map(([k,v])=>[k,`${k} (acende a partir de ~${fmt(v.vf)} V)`]),'Cor');break;
   case'diodo':sel_('modelo',Object.entries(DIODOS).map(([k,v])=>[k,`${k}: ${v.desc}, ${fmt(v.vf,2)} V`]),'Modelo');break;
   case'condensador':sel_('variante',[['eletrolitico','Eletrolítico (tem + e −)'],['ceramico','Cerâmico (sem polaridade)']],'Tipo');inp('capacitancia','Capacidade',fmtF(c.capacitancia).replace(/\s/g,'').replace('µF','u').replace('nF','n').replace('pF','p'),'Ex.: 100u (microfarad), 100n (nanofarad)');inp('tensao_max','Tensão máxima (V)',c.tensao_max);break;
