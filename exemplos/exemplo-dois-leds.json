@@ -1,0 +1,28 @@
+{
+  "formato": "rastreador-corrente",
+  "versao": 1,
+  "nome": "Dois LEDs em paralelo",
+  "placa": { "largura": 12.4, "altura": 7.4 },
+  "componentes": [
+    { "id": "V1", "tipo": "fonte", "x": -4.5, "y": 0, "rot": 90, "tensao": 9 },
+    { "id": "SW1", "tipo": "interruptor", "x": -3, "y": -2.5, "rot": 0, "ligado": true },
+    { "id": "F1", "tipo": "fusivel", "x": -1, "y": -2.5, "rot": 0, "corrente": 0.1 },
+    { "id": "R1", "tipo": "resistencia", "x": 2, "y": -2.5, "rot": 0, "valor": 470, "potencia": 0.25 },
+    { "id": "LED1", "tipo": "led", "x": 4, "y": -2.5, "rot": 0, "cor": "vermelho" },
+    { "id": "R2", "tipo": "resistencia", "x": 2, "y": 0, "rot": 0, "valor": 470, "potencia": 0.25 },
+    { "id": "LED2", "tipo": "led", "x": 4, "y": 0, "rot": 0, "cor": "amarelo" },
+    { "id": "W1", "tipo": "fio", "x": 0.5, "y": 2.5, "rot": 180 }
+  ],
+  "pistas": [
+    { "id": "P1", "pontos": [[-4.5, -0.9], [-4.5, -2.5], [-3.6, -2.5]], "inicio": { "comp": "V1", "pino": 0 }, "fim": { "comp": "SW1", "pino": 0 } },
+    { "id": "P2", "pontos": [[-2.4, -2.5], [-1.6, -2.5]], "inicio": { "comp": "SW1", "pino": 1 }, "fim": { "comp": "F1", "pino": 0 } },
+    { "id": "P3", "pontos": [[-0.4, -2.5], [0.5, -2.5], [1.4, -2.5]], "inicio": { "comp": "F1", "pino": 1 }, "fim": { "comp": "R1", "pino": 0 } },
+    { "id": "P4", "pontos": [[2.6, -2.5], [3.4, -2.5]], "inicio": { "comp": "R1", "pino": 1 }, "fim": { "comp": "LED1", "pino": 0 } },
+    { "id": "P5", "pontos": [[4.6, -2.5], [5.2, -2.5], [5.2, 0]], "inicio": { "comp": "LED1", "pino": 1 }, "fim": null },
+    { "id": "P6", "pontos": [[0.5, -2.5], [0.5, 0], [1.4, 0]], "inicio": null, "fim": { "comp": "R2", "pino": 0 } },
+    { "id": "P7", "pontos": [[2.6, 0], [3.4, 0]], "inicio": { "comp": "R2", "pino": 1 }, "fim": { "comp": "LED2", "pino": 0 } },
+    { "id": "P8", "pontos": [[4.6, 0], [5.2, 0], [5.2, 2.5], [1.4, 2.5]], "inicio": { "comp": "LED2", "pino": 1 }, "fim": { "comp": "W1", "pino": 0 } },
+    { "id": "P9", "pontos": [[-0.4, 2.5], [-4.5, 2.5], [-4.5, 0.9]], "inicio": { "comp": "W1", "pino": 1 }, "fim": { "comp": "V1", "pino": 1 } }
+  ],
+  "testes": {}
+}

@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rastreador-corrente/formato-circuito.schema.json",
+  "title": "Circuito do Rastreador de corrente",
+  "description": "Descreve uma placa: os componentes, as pistas que os ligam e as anotações dos testes. Unidades SI: volts (V), ohms (Ω), amperes (A), farads (F), watts (W). As posições estão em unidades da placa; o centro da placa é (0, 0), x cresce para a direita e y cresce para baixo (vista de cima).",
+  "type": "object",
+  "required": ["formato", "versao", "componentes", "pistas"],
+  "properties": {
+    "formato": { "const": "rastreador-corrente", "description": "Identifica o tipo de ficheiro." },
+    "versao": { "const": 1, "description": "Versão do formato." },
+    "nome": { "type": "string", "maxLength": 80, "description": "Nome do circuito." },
+    "placa": {
+      "type": "object",
+      "description": "Tamanho da placa.",
+      "properties": {
+        "largura": { "type": "number", "exclusiveMinimum": 0, "default": 12.4 },
+        "altura": { "type": "number", "exclusiveMinimum": 0, "default": 7.4 }
+      }
+    },
+    "componentes": {
+      "type": "array",
+      "description": "Todos os componentes da placa. Cada componente tem 2 pinos: o pino 0 fica à esquerda e o pino 1 à direita quando rot = 0.",
+      "items": { "$ref": "#/$defs/componente" }
+    },
+    "pistas": {
+      "type": "array",
+      "description": "Caminhos de cobre. Uma pista é uma linha que passa pelos pontos indicados. Pontos iguais, ou um ponto em cima de outra pista, ficam ligados.",
+      "items": { "$ref": "#/$defs/pista" }
+    },
+    "testes": {
+      "type": "object",
+      "description": "Anotações do modo Testar, por id de componente.",
+      "additionalProperties": { "$ref": "#/$defs/teste" }
+    }
+  },
+  "$defs": {
+    "ponto": {
+      "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2,
+      "description": "[x, y] na placa."
+    },
+    "ligacao": {
+      "description": "Pino de componente onde a pista começa ou acaba (null = ponta livre ou junção com outra pista).",
+      "oneOf": [
+        { "type": "null" },
+        { "type": "object", "required": ["comp", "pino"], "properties": { "comp": { "type": "string" }, "pino": { "enum": [0, 1] } } }
+      ]
+    },
+    "pista": {
+      "type": "object",
+      "required": ["id", "pontos"],
+      "properties": {
+        "id": { "type": "string", "examples": ["P1"] },
+        "pontos": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/ponto" } },
+        "inicio": { "$ref": "#/$defs/ligacao" },
+        "fim": { "$ref": "#/$defs/ligacao" }
+      }
+    },
+    "teste": {
+      "type": "object",
+      "properties": {
+        "chega": { "enum": ["sim", "nao", ""], "description": "A energia chega à entrada do componente?" },
+        "passa": { "enum": ["sim", "nao", ""], "description": "A corrente passa para o outro lado? Na fonte: tem tensão?" },
+        "nota": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "base": {
+      "type": "object",
+      "required": ["id", "tipo", "x", "y"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 16, "examples": ["R1", "LED2"] },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "rot": { "enum": [0, 90, 180, 270], "default": 0, "description": "Rotação em graus." }
+      }
+    },
+    "componente": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "oneOf": [
+        { "description": "Fonte de corrente contínua. Pino 0 = +, pino 1 = −. O − da primeira fonte é a referência de 0 V.",
+          "properties": { "tipo": { "const": "fonte" }, "tensao": { "type": "number", "exclusiveMinimum": 0, "default": 9 } } },
+        { "description": "Resistência. As cores das riscas calculam-se a partir do valor.",
+          "properties": { "tipo": { "const": "resistencia" }, "valor": { "type": "number", "exclusiveMinimum": 0, "default": 470, "description": "Ohms." },
+            "potencia": { "type": "number", "default": 0.25, "description": "Watts que aguenta." } } },
+        { "description": "LED. Pino 0 = ânodo (+), pino 1 = cátodo (−).",
+          "properties": { "tipo": { "const": "led" }, "cor": { "enum": ["vermelho", "laranja", "amarelo", "verde", "azul", "branco"], "default": "vermelho" } } },
+        { "description": "Díodo. Pino 0 = ânodo, pino 1 = cátodo (lado da risca).",
+          "properties": { "tipo": { "const": "diodo" }, "modelo": { "enum": ["1N4007", "1N4148", "1N5819"], "default": "1N4007" } } },
+        { "description": "Condensador. Se for eletrolítico, pino 0 = +, pino 1 = −.",
+          "properties": { "tipo": { "const": "condensador" }, "capacitancia": { "type": "number", "exclusiveMinimum": 0, "default": 0.0001, "description": "Farads (0.0001 = 100 µF)." },
+            "variante": { "enum": ["eletrolitico", "ceramico"], "default": "eletrolitico" }, "tensao_max": { "type": "number", "default": 16 } } },
+        { "properties": { "tipo": { "const": "interruptor" }, "ligado": { "type": "boolean", "default": true } } },
+        { "properties": { "tipo": { "const": "botao" }, "premido": { "type": "boolean", "default": false } } },
+        { "properties": { "tipo": { "const": "fusivel" }, "corrente": { "type": "number", "exclusiveMinimum": 0, "default": 0.1, "description": "Amperes a partir dos quais queima." } } },
+        { "properties": { "tipo": { "const": "lampada" }, "tensao": { "type": "number", "default": 6 }, "potencia": { "type": "number", "default": 0.6 } } },
+        { "properties": { "tipo": { "const": "fio" } } }
+      ]
+    }
+  }
+}

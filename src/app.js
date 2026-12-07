@@ -1,0 +1,574 @@
+/* ===== APP: estado, 3D, editor e painéis ===== */
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='rastreador-circuito-v2';
+let circ,undo=[],mode='testar',tool='sel',sel=null,sim=null,drawing=null,showV=true,TS=null;
+try{showV=localStorage.getItem('rastreador-etiquetas')!=='0'}catch(e){}
+circ=(()=>{try{const s=localStorage.getItem(KEY);if(s){const r=normalizar(JSON.parse(s));if(r.circ&&r.circ.componentes.length)return r.circ}}catch(e){}return normalizar(EXEMPLO).circ})();
+const save=()=>{if(mode==='aprender')return;try{localStorage.setItem(KEY,JSON.stringify(circ))}catch(e){}};
+const snap=()=>{undo.push(JSON.stringify(circ));if(undo.length>80)undo.shift()};
+const byId=id=>circ.componentes.find(c=>c.id===id);
+const T=id=>circ.testes[id]||{chega:'',passa:'',nota:''},Tw=id=>circ.testes[id]||(circ.testes[id]={chega:'',passa:'',nota:''});
+function edit(fn){snap();fn();changed()}
+function changed(){sincronizar(circ);for(const c of circ.componentes)if(c.tipo!=='fio')cortarPista(c);sincronizar(circ);if(sel&&!(sel.k==='c'?byId(sel.id):circ.pistas.some(p=>p.id===sel.id)))sel=null;sim=simular(circ);for(let k=0;k<8;k++){const q=circ.componentes.filter(c=>sim.comp[c.id]&&sim.comp[c.id].queima);if(!q.length)break;q.forEach(c=>{c.queimado=true});sim=simular(circ)}TS=testState();save();build();renderAll()}
+function doUndo(){if(mode==='aprender'||!undo.length)return;circ=normalizar(JSON.parse(undo.pop())).circ;changed()}
+
+/* ---------- lógica de teste ---------- */
+const FALHA={fonte:'fonte descarregada, desligada ou mal encaixada',resistencia:'resistência aberta (queimada) ou solda fria',led:'LED queimado ou montado ao contrário',
+  diodo:'díodo aberto ou montado ao contrário',condensador:'nada: em corrente contínua o condensador não deixa passar corrente',interruptor:'contacto gasto ou interruptor partido',
+  botao:'contacto do botão gasto',fusivel:'fusível queimado. Troca-o, mas procura também o que o queimou',lampada:'filamento partido',fio:'fio partido ou mal soldado'};
+function inOut(c){const r=sim.comp[c.id];if(c.tipo==='fonte')return[r.nets[1],r.nets[0]];return r.va>=r.vb-1e-9?[r.nets[0],r.nets[1]]:[r.nets[1],r.nets[0]]}
+function inPin(c){const r=sim.comp[c.id];return c.tipo==='fonte'?1:r.va>=r.vb-1e-9?0:1}
+function testState(){
+  const C=circ.componentes,R=sim.comp,reached=new Set(),status={},msgs=[];
+  const fontes=C.filter(c=>c.tipo==='fonte');
+  for(const f of fontes)if(T(f.id).passa==='sim')reached.add(R[f.id].nets[0]);
+  for(let ch=true;ch;){ch=false;for(const c of C){if(c.tipo==='fonte')continue;const t=T(c.id),[a,b]=inOut(c);
+    if(t.chega==='sim'&&t.passa==='sim'&&reached.has(a)&&!reached.has(b)){reached.add(b);ch=true}}}
+  /* ordem: a partir do + de cada fonte, seguindo as ligações */
+  const order=[],seen=new Set(),q=fontes.map(f=>R[f.id].nets[0]),qs=new Set(q);fontes.forEach(f=>{order.push(f);seen.add(f.id)});
+  while(q.length){const n=q.shift();for(const c of C){if(seen.has(c.id))continue;const r=R[c.id];if(r.nets[0]!==n&&r.nets[1]!==n)continue;
+    seen.add(c.id);order.push(c);const o=r.nets[0]===n?r.nets[1]:r.nets[0];if(!qs.has(o)){qs.add(o);q.push(o)}}}
+  C.forEach(c=>{if(!seen.has(c.id))order.push(c)});
+  let next=null;
+  for(const c of order){const t=T(c.id),[a]=inOut(c),r=R[c.id];
+    if(c.tipo==='fonte'){status[c.id]=t.passa==='sim'?'ok':t.passa==='nao'?'bad':'off';
+      if(t.passa==='nao')msgs.push(['bad',`${c.id} não tem tensão: ${FALHA.fonte}. Sem fonte, nada mais funciona.`]);
+      if(!t.passa&&!next)next=c;continue}
+    if(t.chega==='sim'&&t.passa==='sim'){status[c.id]='ok';continue}
+    if(t.chega==='sim'&&t.passa==='nao'){
+      if(Math.abs(r.i)<1e-5){status[c.id]='ok';msgs.push(['warn',`${c.id}: a energia chega mas não passa, e o simulador prevê o mesmo (${porqueNao(c,r)}). Não é avaria.`])}
+      else{status[c.id]='bad';msgs.push(['bad',`${c.id}: a energia chega mas não passa. Suspeito principal: ${FALHA[c.tipo]}.`])}continue}
+    if(t.chega==='nao'&&reached.has(a)){status[c.id]='bad';msgs.push(['bad',`A energia está na pista antes de ${c.id}, mas não chega ao ${c.id}. O problema está na solda ou na pista dessa ligação.`]);continue}
+    status[c.id]='off';if(!next&&reached.has(a))next=c}
+  for(const f of fontes)if(reached.has(R[f.id].nets[1]))msgs.unshift(['ok',`Circuito fechado e confirmado: a corrente sai do + de ${f.id}, passa por tudo o que testaste e volta ao −.`]);
+  if(next){status[next.id]='next';const t=T(next.id);
+    msgs.push(['next',`Próximo a testar: ${next.id} (${TYPES[next.tipo].nome}). Pergunta: ${next.tipo==='fonte'?'tem tensão?':t.chega==='sim'?'a corrente passa para o outro lado?':'a energia chega à entrada?'}`])}
+  if(!fontes.length)msgs.push(['warn','Não há nenhuma fonte de energia. Vai a Editar e adiciona uma.']);
+  return{reached,status,msgs,order,next}}
+function porqueNao(c,r){if(c.tipo==='interruptor')return'está desligado';if(c.tipo==='botao')return'não está carregado';if(c.tipo==='condensador')return'em contínua não passa corrente';
+  if(c.tipo==='led'||c.tipo==='diodo')return r.va-r.vb<0?'está ao contrário':'a tensão não chega para conduzir';if(c.tipo==='fusivel'&&r.blown)return'o fusível queimou';return'não há caminho de volta para a corrente'}
+
+/* ---------- cena 3D ---------- */
+const stage=$('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement);$('loading').remove();
+const tip=document.createElement('div');tip.style.cssText='position:absolute;pointer-events:none;z-index:3;padding:6px 10px;border-radius:9px;background:#15191b;color:#fff;font:600 14px/1.35 Archivo,sans-serif;white-space:nowrap;display:none;box-shadow:0 4px 14px #0004';stage.appendChild(tip);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(40,1,.1,200);cam.position.set(0,11,12.5);
+const ctr=new OrbitControls(cam,renderer.domElement);ctr.enableDamping=true;ctr.maxDistance=40;ctr.minDistance=3;
+scene.add(new THREE.HemisphereLight(0xffffff,0x334433,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(4,10,6);scene.add(sun);
+const board=new THREE.Group();scene.add(board);
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.55,metalness:0,...o});
+const pcb=new THREE.Mesh(new THREE.BoxGeometry(1,.16,1),M(0x1d6b3c,{roughness:.4}));pcb.position.y=-.08;board.add(pcb);
+const V3=(x,z,y=0)=>new THREE.Vector3(x,y,z);
+function drawLabel(s,text,bg,fg){const c=s.userData.c,g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.font='700 44px Archivo, sans-serif';
+  const w=Math.min(c.width-16,g.measureText(text).width+44),x=(c.width-w)/2;g.fillStyle=bg;g.beginPath();g.roundRect(x,14,w,68,34);g.fill();
+  g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.fillText(text,c.width/2,50);s.material.map.needsUpdate=true}
+function label(text,bg='rgba(255,255,255,.93)',fg='#15191b',sc=1){const c=document.createElement('canvas');c.width=512;c.height=96;
+  const tx_=new THREE.CanvasTexture(c);tx_.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tx_,depthTest:false}));s.userData.c=c;s.scale.set(2.1*sc,.4*sc,1);s.renderOrder=5;drawLabel(s,text,bg,fg);return s}
+const MAXD=5000;
+const dots=new THREE.InstancedMesh(new THREE.SphereGeometry(.055,10,8),new THREE.MeshBasicMaterial({color:0xffd21a}),MAXD);dots.count=0;dots.frustumCulled=false;
+const dotsS=new THREE.InstancedMesh(new THREE.SphereGeometry(.05,10,8),new THREE.MeshBasicMaterial({color:0xffe680,transparent:true,opacity:.6}),MAXD);dotsS.count=0;dotsS.frustumCulled=false;
+let flow=[],pick=[],comp3d={},trace3d={};
+const H={fonte:1.0,resistencia:.55,led:.62,diodo:.42,condensador:.9,interruptor:.6,botao:.5,fusivel:.35,lampada:.5,fio:.7};
+function wpt(c,lx,y){const a=(c.rot||0)*Math.PI/180;return V3(c.x+lx*Math.cos(a),c.y+lx*Math.sin(a),y)}
+const smokeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,30);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+const smokeG=new THREE.Group();let smoke=[];
+function buildSmoke(){for(const s of smokeG.children)s.material.dispose();smokeG.clear();smoke=[];
+  for(const c of circ.componentes){const p=perigo(c,sim.comp[c.id]);if(!p)continue;const N=Math.round(5+5*p.fumo);
+    for(let k=0;k<N;k++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:p.cor,transparent:true,depthWrite:false,opacity:0}));sp.renderOrder=2;smokeG.add(sp);
+      smoke.push({sp,x:c.x,z:c.y,y0:c.tipo==='fonte'?1.1:.6,ph:k/N,f:p.fumo,seed:Math.random()*6.28})}}}
+function clearBoard(){for(const o of [...board.children]){if(o===pcb||o===dots||o===dotsS||o===smokeG)continue;board.remove(o);
+  o.traverse(x=>{if(x.geometry)x.geometry.dispose();if(x.material)(Array.isArray(x.material)?x.material:[x.material]).forEach(m=>{if(m.map)m.map.dispose();m.dispose()})})}}
+function pad(x,z){const g=new THREE.Group();
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.03,16),M(0xd9d9d9,{metalness:.8,roughness:.3}));m.position.set(x,.015,z);g.add(m);
+  const b=new THREE.Mesh(new THREE.SphereGeometry(.17,12,8,0,Math.PI*2,0,Math.PI/2),M(0xbfc5c8,{metalness:.9,roughness:.25}));b.rotation.x=Math.PI;b.position.set(x,-.16,z);g.add(b);board.add(g)}
+/* componente em perigo: texto da etiqueta e fumo (forte = escuro e denso) */
+function perigo(c,r){if(!r)return null;
+  if(c.queimado)return{txt:'queimado!',fumo:1,cor:0x3f3f3f};
+  if(c.tipo==='fonte'&&r.i>3)return{txt:'curto-circuito!',fumo:.8,cor:0x6a6a6a};
+  if(c.tipo==='resistencia'&&r.p>c.potencia)return{txt:'a aquecer!',fumo:Math.min(1,.4+r.p/c.potencia/6),cor:0x9a9a9a};
+  if(c.tipo==='led'&&r.i>.02)return{txt:'vai queimar!',fumo:Math.min(1,.4+r.i/.1),cor:0x8a8a8a};
+  return null}
+function tagText(c){switch(c.tipo){case'fonte':return`${c.id} · ${fmt(c.tensao)} V`;case'resistencia':return`${c.id} · ${fmtOhm(c.valor)}`;case'condensador':return`${c.id} · ${fmtF(c.capacitancia)}`;
+  case'fusivel':return sim&&sim.comp[c.id]&&sim.comp[c.id].blown?`${c.id} · queimado!`:`${c.id} · ${fmtI(c.corrente)}`;default:return c.id}}
+function makeComp(c,r){const g=new THREE.Group(),h=TYPES[c.tipo].half;g.position.set(c.x,0,c.y);g.rotation.y=-(c.rot||0)*Math.PI/180;g.userData.id=c.id;
+  const halo=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x8a9399,transparent:true,opacity:.5,depthWrite:false}));
+  halo.rotation.x=-Math.PI/2;halo.position.y=.004;halo.scale.set(2*h+.5,c.tipo==='fonte'?1.4:1.1,1);halo.userData.b=[halo.scale.x,halo.scale.y];g.add(halo);
+  const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);g.add(m);return m};
+  const leg=(x,len=.36)=>add(new THREE.CylinderGeometry(.03,.03,len,6),M(0xbbbbbb,{metalness:.8}),x,len/2,0);
+  const axial=(x,y)=>[-1,1].forEach(s=>leg(s*x));let lit=null;
+  switch(c.tipo){
+  case'fonte':{add(new THREE.BoxGeometry(2*h-.35,.95,1.05),M(0x23374a),0,.48,0);add(new THREE.BoxGeometry(.5,.97,1.07),M(0xf5c400),-.25,.48,0);
+    add(new THREE.CylinderGeometry(.13,.13,.2,12),M(0xd23a2a),-h+.35,1.02,0);add(new THREE.CylinderGeometry(.13,.13,.2,12),M(0x222222),h-.35,1.02,0);break}
+  case'resistencia':{add(new THREE.CylinderGeometry(.2,.2,.8,20),M(c.queimado?0x3b2b20:0xd8c39a),0,.3,0,0,0,Math.PI/2);
+    bandas(c.valor).forEach((b,i)=>add(new THREE.CylinderGeometry(.205,.205,.07,20),M(b[1]),[-.26,-.12,.02,.26][i],.3,0,0,0,Math.PI/2));axial(.6);break}
+  case'led':{const col=c.queimado?0x2e2424:(LED_CORES[c.cor]||LED_CORES.vermelho).hex;const mat=new THREE.MeshStandardMaterial({color:col,transparent:true,opacity:.78,roughness:.15,emissive:col,emissiveIntensity:0});
+    add(new THREE.CylinderGeometry(.28,.28,.45,24),mat,0,.55,0);add(new THREE.SphereGeometry(.28,24,12,0,Math.PI*2,0,Math.PI/2),mat,0,.775,0);add(new THREE.CylinderGeometry(.33,.33,.06,24),mat,0,.33,0);
+    leg(-.3,.42);leg(.3,.32);const L=new THREE.PointLight(col,0,4);L.position.y=1;g.add(L);lit={mat,L};break}
+  case'diodo':{add(new THREE.CylinderGeometry(.14,.14,.6,16),M(0x1a1a1a),0,.25,0,0,0,Math.PI/2);add(new THREE.CylinderGeometry(.145,.145,.08,16),M(0xdddddd),.2,.25,0,0,0,Math.PI/2);axial(.6);break}
+  case'condensador':if(c.variante==='ceramico'){add(new THREE.CylinderGeometry(.3,.3,.12,24),M(0xe0a020),0,.55,0,Math.PI/2);leg(-.15,.4);leg(.15,.4)}
+    else{add(new THREE.CylinderGeometry(.32,.32,.85,24),M(0x1f3fa0),0,.55,0);add(new THREE.BoxGeometry(.06,.8,.36),M(0xdde3ff),.3,.55,0);add(new THREE.CylinderGeometry(.3,.3,.02,24),M(0xcccccc,{metalness:.8}),0,.985,0);leg(-.15,.2);leg(.15,.2)}
+    axial(.6);break;
+  case'interruptor':{add(new THREE.BoxGeometry(1,.45,.7),M(0x1b1b1b),0,.23,0);add(new THREE.BoxGeometry(.18,.42,.2),M(c.ligado?0x7ee08a:0xe6e6e6),0,.6,0,0,0,c.ligado?-.45:.45);break}
+  case'botao':{add(new THREE.BoxGeometry(.8,.3,.8),M(0x1b1b1b),0,.15,0);add(new THREE.CylinderGeometry(.24,.24,.2,20),M(0xd23a2a),0,c.premido?.33:.42,0);break}
+  case'fusivel':{add(new THREE.CylinderGeometry(.22,.22,.9,20),M(c.queimado?0x4a4038:0xcfe8ff,{transparent:true,opacity:c.queimado?.8:.45,roughness:.05}),0,.35,0,0,0,Math.PI/2);
+    [-1,1].forEach(s=>add(new THREE.CylinderGeometry(.24,.24,.22,20),M(0xcccccc,{metalness:.9,roughness:.25}),s*.52,.35,0,0,0,Math.PI/2));
+    if(!c.queimado)add(new THREE.CylinderGeometry(.02,.02,.9,6),M(0x777777),0,.35,0,0,0,Math.PI/2);break}
+  case'lampada':{add(new THREE.CylinderGeometry(.22,.26,.3,16),M(0xbbbbbb,{metalness:.8}),0,.15,0);const mat=new THREE.MeshStandardMaterial({color:0xfff3d0,transparent:true,opacity:.55,roughness:.05,emissive:0xffc860,emissiveIntensity:0});
+    add(new THREE.SphereGeometry(.38,24,16),mat,0,.62,0);const L=new THREE.PointLight(0xffc860,0,5);L.position.y=.8;g.add(L);lit={mat,L,lamp:true};axial(.6);break}
+  case'fio':{const pts=[V3(-h,0,0),V3(-h*.6,0,.75),V3(h*.6,0,.75),V3(h,0,0)];g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),30,.07,8),M(0x2266dd)));break}}
+  const pg_=perigo(c,r);const lb=pg_?label(`${c.id} · ${pg_.txt}`,'rgba(224,54,44,.95)','#fff'):label(tagText(c));lb.position.set(0,c.tipo==='fonte'?1.55:1.3,0);g.add(lb);
+  board.add(g);[0,1].forEach(i=>{const p=pinPos(c,i);pad(p[0],p[1])});
+  /* sinal + nos componentes polarizados */
+  if(['led','diodo','fonte'].includes(c.tipo)||(c.tipo==='condensador'&&c.variante==='eletrolitico')){const p=label('+','rgba(210,40,30,.92)','#fff',.5);const a=(c.rot||0)*Math.PI/180,w=wpt(c,-h,.55);p.position.set(w.x-Math.sin(a)*.45,.55,w.z+Math.cos(a)*.45);board.add(p)}
+  return{g,halo,lit}}
+function build(){clearBoard();pick=[];comp3d={};trace3d={};
+  pcb.scale.set(circ.placa.largura,1,circ.placa.altura);
+  for(const c of circ.componentes){const o=makeComp(c,sim.comp[c.id]);comp3d[c.id]=o;pick.push(o.g)}
+  for(const t of circ.pistas){const sel_=sel&&sel.k==='p'&&sel.id===t.id;const hlp=mode==='aprender'&&LHL.p.has(t.id);const mat=M(sel_?0xffe08a:hlp?0xffc21a:0xc98a3c,{metalness:.6,roughness:.35});trace3d[t.id]=mat;let best=null,bl=-1;
+    for(let i=1;i<t.pontos.length;i++){const a=V3(t.pontos[i-1][0],t.pontos[i-1][1],.012),b=V3(t.pontos[i][0],t.pontos[i][1],.012),d=a.distanceTo(b);if(d<1e-4)continue;
+      const m=new THREE.Mesh(new THREE.BoxGeometry(d+.16,.03,.16),mat);m.position.copy(a).lerp(b,.5);m.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);m.userData.trace=t.id;board.add(m);pick.push(m);
+      if(d>bl){bl=d;best=m.position.clone()}}
+    t.pontos.forEach((q,k)=>{const solta=(k===0&&!t.inicio)||(k===t.pontos.length-1&&!t.fim),r=solta?.17:.08;const j=new THREE.Mesh(new THREE.CylinderGeometry(r,r,solta?.05:.035,16),mat);j.position.set(q[0],solta?.02:.014,q[1]);board.add(j)})
+    if(showV&&best){const s=sim.tsolta[t.id]?label('solta','rgba(140,147,153,.95)','#fff',.85):label(fmtV(sim.tv[t.id]),'rgba(245,196,0,.95)','#15191b',.85);s.position.copy(best).setY(.42);board.add(s)}}
+  buildFlow();buildSmoke();styleAll()}
+/* no modo Testar, um componente só mostra corrente se a energia lhe chega pelo caminho confirmado e ele deixa passar */
+function liveInTest(c){const t=T(c.id);if(t.passa!=='sim')return false;if(c.tipo==='fonte')return true;const [a,b]=inOut(c);return t.chega==='sim'&&TS.reached.has(a)&&TS.reached.has(b)}
+function buildFlow(){flow=[];const test=mode==='testar';
+  const push=(pts,i)=>{const parado=Math.abs(i)<1e-5;if(parado&&!test)return;if(i<0)pts=[...pts].reverse();const L=[0];for(let k=1;k<pts.length;k++)L.push(L[k-1]+pts[k].distanceTo(pts[k-1]));
+    const len=L[L.length-1];if(len<1e-3)return;flow.push({pts,L,len,n:Math.max(1,Math.round(len/(parado?.5:.42))),sp:parado?0:.45+.3*Math.min(4,Math.log10(Math.abs(i)*1000+1))})};
+  for(const s of sim.segs){if(test&&!TS.reached.has(s.net))continue;push([V3(s.pa[0],s.pa[1],.09),V3(s.pb[0],s.pb[1],.09)],s.i)}
+  for(const c of circ.componentes){const r=sim.comp[c.id];if(test&&!liveInTest(c))continue;
+    const h=TYPES[c.tipo].half,y=H[c.tipo];let pts;
+    if(c.tipo==='fio')pts=new THREE.CatmullRomCurve3([V3(-h,0,0),V3(-h*.6,0,.75),V3(h*.6,0,.75),V3(h,0,0)]).getPoints(16).map(p=>wpt(c,p.x,p.y));
+    else pts=[wpt(c,-h,.1),wpt(c,-h,y),wpt(c,h,y),wpt(c,h,.1)];
+    push(c.tipo==='fonte'?pts.reverse():pts,r.i)}}
+const COL={off:0x8a9399,next:0xf08c00,ok:0x2fa84f,bad:0xe0362c};
+function styleAll(){const test=mode==='testar';
+  for(const c of circ.componentes){const o=comp3d[c.id],r=sim.comp[c.id],isSel=sel&&sel.k==='c'&&sel.id===c.id;
+    let col,op;if(mode==='aprender'){const h=LHL.c.has(c.id);col=h?0xf5c400:0x8a9399;op=h?.8:.12}else if(test){col=COL[TS.status[c.id]||'off'];op=isSel?.95:.55}else{col=isSel?0xf5c400:r.warn.length?0xf08c00:0x8a9399;op=isSel?.9:r.warn.length?.6:.22}
+    o.halo.material.color.setHex(col);o.halo.material.opacity=op;
+    if(o.lit){const show=!test||liveInTest(c);const k=o.lit.lamp?(r.brilho||0):r.on?Math.min(1.4,Math.abs(r.i)/.012):0;o.lit.mat.emissiveIntensity=show?1.6*k:0;o.lit.L.intensity=show?6*k:0}}}
+
+/* ---------- interação ---------- */
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+function setPtr(e){const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,cam)}
+function hit(e){setPtr(e);const h=ray.intersectObjects(pick,true).find(i=>!i.object.isSprite);if(!h)return null;let o=h.object;if(o.userData.trace)return{k:'p',id:o.userData.trace};
+  while(o&&!o.userData.id)o=o.parent;return o?{k:'c',id:o.userData.id}:null}
+function planePt(e){setPtr(e);const p=new THREE.Vector3();return ray.ray.intersectPlane(plane,p)?[p.x,p.z]:null}
+const r2=v=>Math.round(v*100)/100,grid=v=>Math.round(v/.25)*.25;
+function snapAt(x,z){let best=null,bd=.4;
+  for(const c of circ.componentes)for(const i of[0,1]){const p=pinPos(c,i),d=Math.hypot(p[0]-x,p[1]-z);if(d<bd){bd=d;best={p:[r2(p[0]),r2(p[1])],ref:{comp:c.id,pino:i}}}}
+  if(best)return best;bd=.25;
+  for(const t of circ.pistas)for(const q of t.pontos){const d=Math.hypot(q[0]-x,q[1]-z);if(d<bd){bd=d;best={p:[q[0],q[1]],onV:true}}}
+  if(best)return best;bd=.3;
+  /* a meio de uma pista: prende ao ponto mais perto (na grelha, se a pista for reta) e marca para criar uma junção */
+  for(const t of circ.pistas)for(let i=1;i<t.pontos.length;i++){const a=t.pontos[i-1],b=t.pontos[i],dx=b[0]-a[0],dz=b[1]-a[1],L2=dx*dx+dz*dz;if(L2<1e-6)continue;
+    const u=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/L2));let px=a[0]+u*dx,pz=a[1]+u*dz;const d=Math.hypot(px-x,pz-z);if(d>=bd)continue;
+    if(Math.abs(dz)<1e-6){const g=r2(grid(px));if(g>Math.min(a[0],b[0])&&g<Math.max(a[0],b[0]))px=g}else if(Math.abs(dx)<1e-6){const g=r2(grid(pz));if(g>Math.min(a[1],b[1])&&g<Math.max(a[1],b[1]))pz=g}
+    bd=d;best={p:[r2(px),r2(pz)],onV:true,seg:{t:t.id,i}}}
+  return best||{p:[r2(grid(x)),r2(grid(z))]}}
+function juntar(seg,p){if(!seg)return;const t=circ.pistas.find(q=>q.id===seg.t);if(!t)return;if(t.pontos.some(q=>q[0]===p[0]&&q[1]===p[1]))return;
+  for(let i=1;i<t.pontos.length;i++){const a=t.pontos[i-1],b=t.pontos[i];if(onSeg(p,a,b)!==null){t.pontos.splice(i,0,[p[0],p[1]]);return}}}
+/* fantasma (colocar) e pré-visualização (pista) */
+const ghost=new THREE.Mesh(new THREE.BoxGeometry(1.4,.4,.7),new THREE.MeshBasicMaterial({color:0xf5c400,transparent:true,opacity:.35}));ghost.visible=false;scene.add(ghost);
+const ring=new THREE.Mesh(new THREE.RingGeometry(.2,.3,24),new THREE.MeshBasicMaterial({color:0xf5c400,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
+const prevLine=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xf5c400}));prevLine.visible=false;scene.add(prevLine);
+function withCorner(pts,p){const l=pts[pts.length-1];return(l[0]!==p[0]&&l[1]!==p[1])?[...pts,[p[0],l[1]],p]:[...pts,p]}
+function showPreview(p){if(!drawing){prevLine.visible=false;return}const pts=withCorner(drawing.pts,p).map(q=>V3(q[0],q[1],.1));prevLine.geometry.setFromPoints(pts);prevLine.visible=true}
+function addPoint(s){if(!drawing){drawing={pts:[s.p],inicio:s.ref||null,seg0:s.seg||null};hintUpdate();return}
+  const l=drawing.pts[drawing.pts.length-1];if(l[0]===s.p[0]&&l[1]===s.p[1]){if(drawing.pts.length>=2)finish(null);return}
+  drawing.pts=withCorner(drawing.pts,s.p);if(s.ref||s.onV)finish(s.ref||null,s.seg)}
+function finish(ref,seg1){const d=drawing;drawing=null;prevLine.visible=false;
+  if(d&&d.pts.length>=2){let n=1;while(circ.pistas.some(p=>p.id==='P'+n))n++;
+    edit(()=>{juntar(d.seg0,d.pts[0]);juntar(seg1,d.pts[d.pts.length-1]);circ.pistas.push({id:'P'+n,pontos:d.pts,inicio:d.inicio,fim:ref})})}hintUpdate()}
+let down=null,drag=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};tip.style.display='none';
+  if(mode==='editar'&&tool==='sel'&&e.button===0){const h=hit(e);if(h&&h.k==='c'){drag={id:h.id,moved:false};ctr.enabled=false}}});
+renderer.domElement.addEventListener('pointermove',e=>{
+  if(drag){const p=planePt(e);if(!p)return;const c=byId(drag.id),nx=r2(grid(p[0])),nz=r2(grid(p[1]));if(nx!==c.x||nz!==c.y){if(!drag.moved){snap();drag.moved=true}c.x=nx;c.y=nz;changed()}return}
+  if(mode==='editar'&&tool!=='sel'){const p=planePt(e);if(!p)return;const s=snapAt(p[0],p[1]);
+    if(tool==='pista'){ring.visible=!!(s.ref||s.onV);ring.position.set(s.p[0],.12,s.p[1]);showPreview(s.p);ghost.visible=false}
+    else{ghost.visible=true;ghost.position.set(r2(grid(p[0])),.2,r2(grid(p[1])));ring.visible=false}renderer.domElement.style.cursor='crosshair';return}
+  if(down)return;
+  const h=hit(e);renderer.domElement.style.cursor=h?'pointer':'grab';showTip(h,e)});
+renderer.domElement.addEventListener('pointerleave',()=>{tip.style.display='none'});
+renderer.domElement.addEventListener('pointerup',e=>{if(!down&&!drag)return;const moved=down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>6;down=null;
+  if(drag){const d=drag;drag=null;ctr.enabled=true;if(!d.moved){sel={k:'c',id:d.id};changed()}else if(cortarPista(byId(d.id)))changed();return}
+  if(moved||e.button!==0)return;
+  if(mode==='editar'&&tool==='pista'){const p=planePt(e);if(p)addPoint(snapAt(p[0],p[1]));return}
+  if(mode==='editar'&&PI[tool]){const p=planePt(e);if(!p)return;const k=tool;setTool('sel');placeComp(k,p[0],p[1]);return}
+  sel=hit(e);changed()});
+renderer.domElement.addEventListener('dblclick',()=>{if(drawing)finish(null)});
+function showTip(h,e){if(!h){tip.style.display='none';return}let txt;
+  if(h.k==='p'){const ss=sim.segs.filter(s=>s.trace===h.id),i=ss.reduce((m,s)=>Math.max(m,Math.abs(s.i)),0);txt=sim.tsolta[h.id]?`Pista ${h.id} · solta: sem ligação ao − da fonte, a tensão fica indefinida`:`Pista ${h.id} · ${fmtV(sim.tv[h.id])} · ${fmtI(i)}`}
+  else{const c=byId(h.id),r=sim.comp[h.id];const vv=k=>r.solto[k]?'solta':fmtV(k?r.vb:r.va),ip=inPin(c);txt=c.tipo==='fonte'?`${c.id} · ${fmtV(c.tensao)} · dá ${fmtI(r.i)}`:`${c.id} · entra ${vv(ip)} · sai ${vv(1-ip)} · ${fmtI(r.i)}`}
+  tip.textContent=txt;tip.style.display='block';const rr=stage.getBoundingClientRect();
+  let x=e.clientX-rr.left+14,y=e.clientY-rr.top+14;const w=tip.offsetWidth;if(x+w>rr.width-8)x=e.clientX-rr.left-w-14;tip.style.left=x+'px';tip.style.top=y+'px'}
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo();return}
+  if(mode==='aprender'){if(e.key==='ArrowRight')lessonGo(lstep+1);if(e.key==='ArrowLeft')lessonGo(lstep-1);return}
+  if(mode!=='editar')return;
+  if(e.key==='Escape'){if(drawing){drawing=null;prevLine.visible=false;hintUpdate()}else setTool('sel')}
+  if(e.key==='Enter'&&drawing)finish(null);
+  if((e.key==='Delete'||e.key==='Backspace')&&sel)apagar();
+  if((e.key==='r'||e.key==='R')&&sel&&sel.k==='c')rodar()});
+function apagar(){const s=sel;sel=null;edit(()=>{if(s.k==='c'){circ.componentes=circ.componentes.filter(c=>c.id!==s.id);delete circ.testes[s.id]}else circ.pistas=circ.pistas.filter(p=>p.id!==s.id)})}
+function rodar(){const c=byId(sel.id);edit(()=>{c.rot=((c.rot||0)+90)%360;cortarPista(c)})}
+
+/* vistas */
+let camTo=null,flipTo=0;
+document.querySelectorAll('[data-cam]').forEach(b=>b.addEventListener('click',()=>{camTo=b.dataset.cam==='top'?new THREE.Vector3(0,17.5,.01):new THREE.Vector3(0,11,12.5);ctr.target.set(0,0,0)}));
+$('flip').addEventListener('click',()=>{flipTo=flipTo?0:Math.PI});
+const syncV=()=>{$('tensoes').setAttribute('aria-pressed',String(showV));$('tensoes').title=showV?'Etiquetas de tensão: ligadas (clica para desligar). Com o rato por cima vês sempre a tensão.':'Etiquetas de tensão: desligadas (clica para ligar). Com o rato por cima vês sempre a tensão.'};syncV();
+$('tensoes').addEventListener('click',()=>{showV=!showV;try{localStorage.setItem('rastreador-etiquetas',showV?'1':'0')}catch(e){}syncV();build()});
+new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(stage);
+if(stage.clientWidth<500)cam.position.set(0,15,16);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,mtx=new THREE.Matrix4(),tmp=new THREE.Vector3(),clock=new THREE.Clock();
+board.add(dots);board.add(dotsS);board.add(smokeG);
+renderer.setAnimationLoop(()=>{const t=clock.getElapsedTime();
+  if(camTo){cam.position.lerp(camTo,.12);if(cam.position.distanceTo(camTo)<.05)camTo=null}
+  board.rotation.z+=((mode==='editar'?0:flipTo)-board.rotation.z)*.1;ctr.update();
+  let n=0,ns=0;for(const f of flow){const st=f.sp===0;for(let k=0;k<f.n&&(st?ns:n)<MAXD;k++){const x=(((reduce?0:t)*f.sp/f.len)+k/f.n)%1*f.len;let i=1;while(i<f.L.length-1&&f.L[i]<x)i++;
+    const a=f.pts[i-1],b=f.pts[i],u=(x-f.L[i-1])/((f.L[i]-f.L[i-1])||1);tmp.copy(a).lerp(b,Math.min(1,Math.max(0,u)));mtx.makeTranslation(tmp.x,tmp.y,tmp.z);if(st)dotsS.setMatrixAt(ns++,mtx);else dots.setMatrixAt(n++,mtx)}}
+  dots.count=n;dots.instanceMatrix.needsUpdate=true;dotsS.count=ns;dotsS.instanceMatrix.needsUpdate=true;
+  for(const s of smoke){const u=((reduce?.5:t*.35)+s.ph)%1;s.sp.position.set(s.x+Math.sin(u*5+s.seed)*.22*u,s.y0+u*1.8,s.z+Math.cos(u*4+s.seed)*.15*u);const sc=.25+u*(.6+.5*s.f);s.sp.scale.set(sc,sc,1);s.sp.material.opacity=(u<.15?u/.15:1-u)*.55*s.f}
+  if(sel&&sel.k==='c'&&comp3d[sel.id]){const h=comp3d[sel.id].halo,s=1+.06*Math.sin(t*4);h.scale.set(h.userData.b[0]*s,h.userData.b[1]*s,1)}
+  renderer.render(scene,cam)});
+
+/* ---------- painéis ---------- */
+const SYM={
+ fonte:'<path d="M2 19h28M30 6v26M38 19h36"/><path d="M38 12v14" stroke-width="4.5"/><text x="19" y="11">+</text>',
+ resistencia:'<path d="M2 19h14l3.7-8 7.4 16 7.4-16 7.4 16 7.3-16 7.4 16 3.4-8H74"/>',
+ led:'<path d="M2 19h26M46 19h28M46 9v20"/><path class="fill" d="M28 9v20l18-10z"/><path d="M50 9l8-7m0 0h-4.5m4.5 0v4.5M57 14l8-7m0 0h-4.5m4.5 0v4.5"/>',
+ diodo:'<path d="M2 19h26M46 19h28M46 9v20"/><path class="fill" d="M28 9v20l18-10z"/>',
+ cond_e:'<path d="M2 19h30M32 8v22M44 8q-6 11 0 22M41 19h33"/><text x="21" y="11">+</text>',
+ cond_c:'<path d="M2 19h31M33 8v22M43 8v22M43 19h31"/>',
+ interruptor:'<path d="M2 19h21.5M52.5 19H74M28 17.5 47 7"/><circle cx="26" cy="19" r="2.5"/><circle cx="50" cy="19" r="2.5"/>',
+ botao:'<path d="M2 26h21.5M52.5 26H74M21 18h34M38 18V8M31 8h14"/><circle cx="26" cy="26" r="2.5"/><circle cx="50" cy="26" r="2.5"/>',
+ fusivel:'<rect x="18" y="12" width="40" height="14" rx="2"/><path d="M2 19h72"/>',
+ lampada:'<path d="M2 19h24M50 19h24M29.5 10.5l17 17M46.5 10.5l-17 17"/><circle cx="38" cy="19" r="12"/>',
+ fio:'<path d="M6 19Q38 -2 70 19"/><circle class="fill" cx="6" cy="19" r="3"/><circle class="fill" cx="70" cy="19" r="3"/>'};
+const PIL=[{k:'fonte',tipo:'fonte',label:'Fonte DC'},{k:'resistencia',tipo:'resistencia',label:'Resistência'},{k:'led',tipo:'led',label:'LED'},{k:'diodo',tipo:'diodo',label:'Díodo'},
+ {k:'cond_e',tipo:'condensador',props:{variante:'eletrolitico'},label:'Condensador eletrolítico'},{k:'cond_c',tipo:'condensador',props:{variante:'ceramico',capacitancia:100e-9,tensao_max:50},label:'Condensador cerâmico'},
+ {k:'interruptor',tipo:'interruptor',label:'Interruptor'},{k:'botao',tipo:'botao',label:'Botão de pressão'},{k:'fusivel',tipo:'fusivel',label:'Fusível'},{k:'lampada',tipo:'lampada',label:'Lâmpada'},{k:'fio',tipo:'fio',label:'Fio / jumper'}];
+const PI=Object.fromEntries(PIL.map(p=>[p.k,p]));
+$('pgrid').innerHTML=PIL.map(p=>`<button class="pi" data-k="${p.k}" title="Arrasta para a placa"><svg viewBox="0 0 76 38" aria-hidden="true">${SYM[p.k]}</svg>${esc(p.label)}</button>`).join('');
+function ghostFor(k){const h=TYPES[PI[k].tipo].half;ghost.scale.set((2*h+.2)/1.4,1,1)}
+function placeComp(k,x,z){const it=PI[k];edit(()=>{const c={id:novoId(circ,it.tipo),tipo:it.tipo,x:r2(grid(x)),y:r2(grid(z)),rot:0,...TYPES[it.tipo].def,...(it.props||{})};circ.componentes.push(c);sel={k:'c',id:c.id};cortarPista(c)})}
+/* se as duas pernas ficam em cima do mesmo troço de pista, corta a pista entre elas (o componente fica em série) */
+function onSeg(p,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],L2=dx*dx+dz*dz;if(L2<1e-6)return null;const u=((p[0]-a[0])*dx+(p[1]-a[1])*dz)/L2;if(u<-.001||u>1.001)return null;return Math.hypot(a[0]+u*dx-p[0],a[1]+u*dz-p[1])<.03?u:null}
+function cortarPista(c){const P=[0,1].map(i=>pinPos(c,i).map(r2));
+  for(const t of circ.pistas)for(let i=1;i<t.pontos.length;i++){const a=t.pontos[i-1],b=t.pontos[i],u=P.map(p=>onSeg(p,a,b));if(u[0]===null||u[1]===null)continue;
+    const f=u[0]<=u[1]?0:1,g=1-f,clean=arr=>arr.filter((q,k)=>k===0||q[0]!==arr[k-1][0]||q[1]!==arr[k-1][1]);
+    const A=clean([...t.pontos.slice(0,i),P[f]]),B=clean([P[g],...t.pontos.slice(i)]);circ.pistas=circ.pistas.filter(x=>x!==t);
+    if(A.length>=2)circ.pistas.push({id:t.id,pontos:A,inicio:t.inicio,fim:{comp:c.id,pino:f}});
+    if(B.length>=2){let n=1;while(circ.pistas.some(p=>p.id==='P'+n))n++;circ.pistas.push({id:'P'+n,pontos:B,inicio:{comp:c.id,pino:g},fim:t.fim})}
+    return true}
+  return false}
+function setTool(t){tool=t;drawing=null;prevLine.visible=false;ghost.visible=false;ring.visible=false;renderer.domElement.style.cursor='';if(PI[t])ghostFor(t);renderToolbar();hintUpdate()}
+let palHidden=false;try{palHidden=localStorage.getItem('rastreador-gaveta')==='0'}catch(e){}
+function setPal(h){palHidden=h;try{localStorage.setItem('rastreador-gaveta',h?'0':'1')}catch(e){}renderToolbar()}
+function renderToolbar(){const ed=mode==='editar';
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+  $('pal').hidden=!ed||palHidden;$('paltab').hidden=!ed||!palHidden;
+  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));
+  document.querySelectorAll('.pi').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===tool)));
+  $('flip').hidden=ed;$('painel').setAttribute('aria-pressed',String(!flState.hidden))}
+document.querySelector('.tools2').addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if(b)setTool(b.dataset.tool)});
+$('palClose').addEventListener('click',()=>setPal(true));$('paltab').addEventListener('click',()=>setPal(false));
+/* arrastar da gaveta para a placa */
+let pdrag=null;
+const overCanvas=e=>document.elementFromPoint(e.clientX,e.clientY)===renderer.domElement;
+$('pgrid').addEventListener('pointerdown',e=>{const b=e.target.closest('.pi');if(!b||e.button!==0)return;e.preventDefault();pdrag={k:b.dataset.k,x:e.clientX,y:e.clientY,el:null}});
+addEventListener('pointermove',e=>{if(!pdrag)return;
+  if(!pdrag.el){if(Math.hypot(e.clientX-pdrag.x,e.clientY-pdrag.y)<6)return;const d=document.createElement('div');d.className='dragc';d.innerHTML=`<svg viewBox="0 0 76 38">${SYM[pdrag.k]}</svg>`;document.body.appendChild(d);pdrag.el=d;ghostFor(pdrag.k)}
+  pdrag.el.style.left=e.clientX+'px';pdrag.el.style.top=e.clientY+'px';
+  const p=overCanvas(e)&&planePt(e);if(p){ghost.visible=true;ghost.position.set(r2(grid(p[0])),.2,r2(grid(p[1])))}else ghost.visible=false});
+addEventListener('pointerup',e=>{if(!pdrag)return;const d=pdrag;pdrag=null;ghost.visible=false;
+  if(d.el){d.el.remove();const p=overCanvas(e)&&planePt(e);if(p){if(tool!=='sel')setTool('sel');placeComp(d.k,p[0],p[1])}}else setTool(tool===d.k?'sel':d.k)});
+addEventListener('pointercancel',()=>{if(pdrag&&pdrag.el)pdrag.el.remove();pdrag=null;ghost.visible=false});
+/* janela flutuante */
+const FL=$('float');let flState={x:12,y:12,min:false,hidden:false};try{Object.assign(flState,JSON.parse(localStorage.getItem('rastreador-janela')||'{}'))}catch(e){}
+function clampFloat(){const W=stage.clientWidth,H=stage.clientHeight,w=FL.offsetWidth||350;
+  flState.x=Math.max(0,Math.min(flState.x,W-Math.min(w,W)));flState.y=Math.max(0,Math.min(flState.y,H-48));
+  FL.style.left=flState.x+'px';FL.style.top=flState.y+'px';FL.style.maxHeight=Math.max(120,H-flState.y-12)+'px'}
+function applyFloat(){FL.hidden=flState.hidden;FL.classList.toggle('min',flState.min);clampFloat();try{localStorage.setItem('rastreador-janela',JSON.stringify(flState))}catch(e){}}
+$('fmin').addEventListener('click',()=>{flState.min=!flState.min;applyFloat()});
+$('fclose').addEventListener('click',()=>{flState.hidden=true;applyFloat();renderToolbar()});
+$('painel').addEventListener('click',()=>{flState.hidden=!flState.hidden;if(!flState.hidden)flState.min=false;applyFloat();renderToolbar()});
+let fdrag=null;
+$('fh').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;fdrag={x:e.clientX,y:e.clientY,ox:flState.x,oy:flState.y};$('fh').setPointerCapture(e.pointerId)});
+$('fh').addEventListener('pointermove',e=>{if(!fdrag)return;flState.x=fdrag.ox+e.clientX-fdrag.x;flState.y=fdrag.oy+e.clientY-fdrag.y;clampFloat()});
+$('fh').addEventListener('pointerup',()=>{if(fdrag){fdrag=null;applyFloat()}});
+$('fh').addEventListener('dblclick',e=>{if(!e.target.closest('button')){flState.min=!flState.min;applyFloat()}});
+new ResizeObserver(()=>clampFloat()).observe(stage);
+$('jsonBtn').addEventListener('click',()=>{$('jsonc').open=true;$('jsonc').scrollIntoView({behavior:'smooth'})});
+function hintUpdate(){const h=$('hint');
+  h.textContent=mode==='aprender'?'Visita guiada: lê a janela, carrega em “Experimenta” e passa o rato pelas pistas. Setas do teclado mudam de passo.':mode==='testar'?'Passa o rato por uma pista para ver a tensão. Arrasta para rodar, roda do rato para zoom.':
+    tool==='pista'?(drawing?'Clica para fazer cantos. Termina num pino ou noutra pista, ou com duplo clique / Enter. Esc cancela.':'Clica num pino (círculo amarelo) para começar a pista.'):
+    PI[tool]?`Clica na placa para pôr: ${PI[tool].label}. Esc cancela.`:'Arrasta componentes da gaveta para a placa. Na placa: arrasta para mover, R roda, Delete apaga.';
+  $('legend').innerHTML=mode==='testar'?'<span><i style="background:var(--off)"></i>Por testar</span><span><i style="background:var(--next)"></i>Testar a seguir</span><span><i style="background:var(--ok)"></i>Passa corrente</span><span><i style="background:var(--bad)"></i>Problema</span><span><i style="background:var(--cur)"></i>Corrente confirmada (a andar)</span><span><i style="background:#ffe680"></i>Pontos parados: há tensão, mas não passa corrente</span>':
+    '<span><i style="background:var(--cur)"></i>Corrente simulada (mais rápida = mais corrente)</span>'}
+function renderAll(){renderToolbar();hintUpdate();renderPanel();renderList();renderDiag();renderJSON()}
+function fieldsFor(c){const f=[];const sel_=(k,opts,lab)=>f.push(`<label class="f">${lab}<select data-f="${k}">${opts.map(([v,t])=>`<option value="${esc(v)}" ${String(c[k])===String(v)?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`);
+  const inp=(k,lab,val,hint='')=>f.push(`<label class="f">${lab}<input data-f="${k}" value="${esc(val)}" inputmode="decimal">${hint?`<span class="small">${hint}</span>`:''}</label>`);
+  const chips=(k,vals)=>f.push(`<div class="chipset">${vals.map(([v,t])=>`<button data-set="${k}" data-v="${v}">${t}</button>`).join('')}</div>`);
+  switch(c.tipo){
+  case'fonte':inp('tensao','Tensão (V)',c.tensao);chips('tensao',[[3,'3 V · 2 AA'],[4.5,'4,5 V · 3 AA'],[5,'5 V · USB'],[9,'9 V'],[12,'12 V']]);break;
+  case'resistencia':inp('valor','Resistência',fmtOhm(c.valor).replace(/\s/g,''),'Escreve por exemplo 470, 4k7 ou 1M');chips('valor',[[100,'100'],[220,'220'],[330,'330'],[470,'470'],[1000,'1k'],[2200,'2k2'],[4700,'4k7'],[10000,'10k']]);
+    f.push(`<div><div class="tag" style="margin-bottom:6px">Cores das riscas (da esquerda para a direita)</div><div class="bands">${bandas(c.valor).map(b=>`<span><b style="background:#${b[1].toString(16).padStart(6,'0')}"></b>${b[0]}</span>`).join('')}</div></div>`);
+    sel_('potencia',[[.125,'1/8 W'],[.25,'1/4 W (a mais comum)'],[.5,'1/2 W'],[1,'1 W'],[2,'2 W']],'Potência que aguenta');break;
+  case'led':sel_('cor',Object.entries(LED_CORES).map(([k,v])=>[k,`${k} (acende a partir de ~${fmt(v.vf)} V)`]),'Cor');break;
+  case'diodo':sel_('modelo',Object.entries(DIODOS).map(([k,v])=>[k,`${k}: ${v.desc}, ${fmt(v.vf,2)} V`]),'Modelo');break;
+  case'condensador':sel_('variante',[['eletrolitico','Eletrolítico (tem + e −)'],['ceramico','Cerâmico (sem polaridade)']],'Tipo');inp('capacitancia','Capacidade',fmtF(c.capacitancia).replace(/\s/g,'').replace('µF','u').replace('nF','n').replace('pF','p'),'Ex.: 100u (microfarad), 100n (nanofarad)');inp('tensao_max','Tensão máxima (V)',c.tensao_max);break;
+  case'interruptor':f.push(`<button class="btn" data-act="toggle" data-k="ligado">${c.ligado?'Está ligado · desligar':'Está desligado · ligar'}</button>`);break;
+  case'botao':f.push(`<button class="btn" data-act="toggle" data-k="premido">${c.premido?'Carregado · largar':'Solto · carregar'}</button>`);break;
+  case'fusivel':sel_('corrente',[[.05,'50 mA'],[.1,'100 mA'],[.25,'250 mA'],[.5,'500 mA'],[1,'1 A'],[2,'2 A']],'Corrente máxima');break;
+  case'lampada':inp('tensao','Tensão nominal (V)',c.tensao);inp('potencia','Potência (W)',c.potencia);break}
+  return f.join('')}
+function readout(c){const r=sim.comp[c.id],cells=[];
+  if(c.tipo==='fonte')cells.push(['Tensão',fmtV(c.tensao)],['Corrente que dá',fmtI(r.i)],['Potência',fmt(r.p,2)+' W']);
+  else{const ip=inPin(c),vv=k=>r.solto[k]?'solta':fmtV(k?r.vb:r.va);cells.push(['Entrada',vv(ip)],['Saída',vv(1-ip)],['Corrente',fmtI(r.i)]);if(c.tipo==='resistencia'||c.tipo==='lampada')cells.push(['Potência',fmt(r.p,3)+' W']);if(c.tipo==='condensador')cells.push(['Carregado com',fmtV(Math.abs(r.carga))])}
+  return`<div class="exp">${cells.map(([a,b])=>`<div>${a}<strong>${esc(b)}</strong></div>`).join('')}</div>`}
+const tx=(s,c)=>s.replace(/\{V\}/g,c.tipo==='fonte'?fmt(c.tensao):'').replace(/\{VF\}/g,fmt(vfOf(c),2));
+let lastSelKey='',renovado=null;
+function renderPanel(){const P=$('insp');FL.classList.remove('wide');if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
+  $('ftitle').textContent=!sel?(mode==='testar'?'Como testar':'Como editar'):sel.k==='p'?'Pista '+sel.id:`${sel.id} · ${byId(sel.id)?TYPES[byId(sel.id).tipo].nome:''}`;
+  if(!sel){P.innerHTML=mode==='testar'?`<div class="empty"><ol><li>Começa pela fonte de energia: mede se tem tensão.</li><li>Segue o caminho: o componente laranja é o próximo a testar.</li><li>Em cada um, responde: a energia chega? E passa para o outro lado?</li><li>Onde a energia chega mas não passa, encontraste o problema.</li></ol><button class="btn pri" data-act="next">Ir para o próximo a testar</button></div>`:
+    `<div class="empty"><ol><li>Escolhe um componente na barra de cima e clica na placa.</li><li>Com “Desenhar pista”, clica num pino, faz os cantos e termina noutro pino.</li><li>Clica num componente para mudar os valores (cores da resistência, cor do LED, tensão da fonte…).</li><li>A corrente e as tensões atualizam-se sozinhas.</li></ol></div>`;return}
+  if(sel.k==='p'){const t=circ.pistas.find(p=>p.id===sel.id),ss=sim.segs.filter(s=>s.trace===t.id),i=ss.reduce((m,s)=>Math.max(m,Math.abs(s.i)),0);
+    const lig=r=>r?`${esc(r.comp)} · pino ${esc(TYPES[byId(r.comp).tipo].pinos[r.pino])}`:'ponta livre / junção';
+    P.innerHTML=`<div><div class="tag">Pista</div></div><p>Um caminho de cobre: tudo o que está ligado a ela tem a mesma tensão.${sim.tsolta[t.id]?' Está solta: não tem caminho até ao − da fonte (há algo aberto pelo meio), por isso não tem uma tensão definida e não passa corrente.':''}</p>
+      <div class="exp"><div>Tensão<strong>${sim.tsolta[t.id]?'solta':fmtV(sim.tv[t.id])}</strong></div><div>Corrente<strong>${fmtI(i)}</strong></div></div>
+      <p class="small">Começa em: ${lig(t.inicio)}<br>Acaba em: ${lig(t.fim)}</p>${mode==='editar'?'<div class="row"><button class="btn danger" data-act="del">Apagar pista</button></div>':''}`;return}
+  const c=byId(sel.id),r=sim.comp[c.id],ty=TYPES[c.tipo],t=T(c.id);
+  const warns=r.warn.map(w=>`<p class="warn">${esc(w)}</p>`).join('')+(c.queimado?`${renovado===c.id?'<p class="warn" style="background:color-mix(in srgb,var(--bad) 18%,transparent)">Voltou a queimar logo a seguir: a causa ainda lá está. Corrige-a primeiro (em Editar) e depois renova outra vez.</p>':''}<button class="btn pri" data-act="renovar">Renovar componente (trocar por um novo)</button>`:'')+(r.bypass?'<button class="btn pri" data-act="cut">Pôr em série (cortar a pista entre as pernas)</button>':'');
+  if(mode==='editar'){P.innerHTML=`<div><div class="tag">${esc(ty.nome)} · arrasta na placa para mover</div></div><p>${esc(tx(ty.desc,c))}</p>${fieldsFor(c)}
+    <div><div class="tag" style="margin-bottom:6px">Simulação (tensões em relação ao − da fonte)</div>${readout(c)}</div>${warns}
+    <div class="row"><button class="btn" data-act="rot">Rodar 90°</button><button class="btn danger" data-act="del">Apagar</button></div>`;return}
+  const isF=c.tipo==='fonte';
+  P.innerHTML=`<div><div class="tag">${esc(ty.nome)}</div></div><p>${esc(tx(ty.desc,c))}</p>
+    <div><div class="tag" style="margin-bottom:6px">Valores esperados (em relação ao − da fonte)</div>${readout(c)}</div>${warns}
+    ${c.tipo==='interruptor'||c.tipo==='botao'?fieldsFor(c):''}
+    ${isF?'':`<div class="q"><span>A energia chega à entrada?</span><div class="seg" data-q="chega">${segB(t.chega)}</div></div>`}
+    <div class="q ${!isF&&t.chega!=='sim'?'off':''}"><span>${isF?`A fonte tem tensão (perto de ${fmt(c.tensao)} V)?`:'A corrente passa e sai do outro lado?'}</span><div class="seg" data-q="passa">${segB(t.passa)}</div></div>
+    <details open><summary>Como testar com o multímetro</summary><p>${esc(tx(ty.how,c))}</p></details>
+    <label class="q"><span>As tuas notas</span><textarea id="nota" rows="3" placeholder="Ex.: medi 8,7 V na entrada">${esc(t.nota)}</textarea></label>
+    <button class="btn pri" data-act="next">Ir para o próximo a testar</button>`}
+const segB=v=>[['sim','Sim'],['nao','Não'],['','Não sei']].map(([k,l])=>`<button data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join('');
+const insp=$('insp');
+insp.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.la!==undefined){lessonAct(+b.dataset.la);return}if(b.dataset.act==='lprev'){lessonGo(lstep-1);return}if(b.dataset.act==='lnext'){lessonGo(lstep+1);return}
+  const g=b.closest('.seg');if(g&&sel){const t=Tw(sel.id),q=g.dataset.q;t[q]=b.dataset.v;if(q==='chega'&&b.dataset.v!=='sim')t.passa='';save();TS=testState();buildFlow();styleAll();renderAll();return}
+  const act=b.dataset.act;
+  if(act==='next'){const n=TS.next;if(n){sel={k:'c',id:n.id};changed()}return}
+  if(act==='renovar'){const c=byId(sel.id);renovado=c.id;edit(()=>{delete c.queimado;delete circ.testes[c.id]});if(!byId(renovado).queimado)renovado=null;return}
+  if(act==='cut'){const c=byId(sel.id);edit(()=>{cortarPista(c)});return}
+  if(act==='del')return apagar();if(act==='rot')return rodar();
+  if(act==='toggle'){const c=byId(sel.id);edit(()=>{c[b.dataset.k]=!c[b.dataset.k]});return}
+  if(b.dataset.set){const c=byId(sel.id);edit(()=>{c[b.dataset.set]=parseFloat(b.dataset.v)})}});
+insp.addEventListener('change',e=>{const el=e.target;if(!el.dataset.f||!sel)return;const c=byId(sel.id),k=el.dataset.f;let v=el.value;
+  if(typeof TYPES[c.tipo].def[k]==='number'){v=(k==='valor'||k==='capacitancia')?parseNum(v):parseFloat(String(v).replace(',','.'));if(!(v>0)){el.setCustomValidity('Valor inválido');el.reportValidity();return}}
+  edit(()=>{c[k]=v})});
+insp.addEventListener('input',e=>{if(e.target.id==='nota'&&sel){Tw(sel.id).nota=e.target.value;save();renderJSON()}});
+function renderList(){if(mode==='aprender'){$('listT').textContent='Passos da visita';$('list').innerHTML=STEPS.map((s,i)=>`<button class="chip ${i===lstep?'sel next':i<lstep?'ok':''}" data-step="${i}">${i+1}. ${s.t}</button>`).join('');return}
+  const test=mode==='testar';$('listT').textContent=test?'Ordem de teste':'Componentes';
+  const list=test?TS.order:circ.componentes;
+  $('list').innerHTML=list.map(c=>`<button class="chip ${test?TS.status[c.id]:''} ${sel&&sel.id===c.id?'sel':''}" data-id="${esc(c.id)}">${esc(c.id)}</button>`).join('')||'<span class="small">Ainda não há componentes.</span>'}
+$('list').addEventListener('click',e=>{const st=e.target.closest('[data-step]');if(st){lessonGo(+st.dataset.step);return}const b=e.target.closest('[data-id]');if(b){sel={k:'c',id:b.dataset.id};changed()}});
+function renderDiag(){let m;
+  if(mode==='testar'){m=[...TS.msgs];sim.avisos.filter(([id,t])=>/Queimad|Curto/.test(t)).forEach(([id,t])=>m.unshift(['bad',`${id}: ${t}`]))}
+  else{m=[];for(const f of circ.componentes.filter(c=>c.tipo==='fonte')){const r=sim.comp[f.id];m.push(['ok',`${f.id} (${fmt(f.tensao)} V) dá ${fmtI(r.i)} ao circuito.`])}
+    sim.avisos.forEach(([id,t])=>m.push(['warn',`${id}: ${t}`]));if(!sim.avisos.length)m.push(['ok','Sem avisos: nenhum componente está a trabalhar fora dos seus limites.']);
+    const soltos=circ.componentes.filter(c=>{const r=sim.comp[c.id];return!sim.segs.some(s=>s.net===r.nets[0])||!sim.segs.some(s=>s.net===r.nets[1])});
+    if(soltos.length)m.push(['warn',`Com pinos sem pista: ${soltos.map(c=>c.id).join(', ')}. Liga-os com “Desenhar pista”.`])}
+  $('diag').innerHTML=m.map(([c,t])=>`<p class="${c}">${esc(t)}</p>`).join('')}
+/* ---------- JSON ---------- */
+const pretty=o=>JSON.stringify(o,null,2).replace(/\[\s+([-\d.e,\s]+?)\s+\]/g,(m,a)=>'['+a.replace(/\s+/g,' ').trim()+']').replace(/\{\s+("comp"[^{}]*?)\s+\}/g,(m,a)=>'{ '+a.replace(/\s+/g,' ')+' }');
+function renderJSON(){const ta=$('json');if(document.activeElement!==ta)ta.value=pretty(circ);if(document.activeElement!==$('cname'))$('cname').value=circ.nome}
+const jmsg=(t,bad)=>{$('jmsg').textContent=t;$('jmsg').style.color=bad?'var(--bad)':''};
+function carregar(txt,origem){let j;try{j=JSON.parse(txt)}catch(e){jmsg('Não consegui ler: o texto não é JSON válido ('+e.message+').',true);return}
+  const r=normalizar(j);if(!r.circ){jmsg(r.erros.join(' '),true);return}snap();circ=r.circ;sel=null;changed();
+  jmsg(r.erros.length?`${origem} carregado, com avisos: ${r.erros.join(' ')}`:`${origem} carregado: ${circ.componentes.length} componentes e ${circ.pistas.length} pistas.`,r.erros.length>0)}
+$('japply').addEventListener('click',()=>carregar($('json').value,'Texto'));
+$('jfile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;trocarCircuito();const rd=new FileReader();rd.onload=()=>carregar(String(rd.result),'Ficheiro');rd.readAsText(f);e.target.value=''});
+$('jcopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(pretty(circ));jmsg('Copiado.')}catch(e){$('json').select();jmsg('Não deu para copiar sozinho: o texto ficou selecionado, carrega Ctrl+C.')}});
+$('jdown').addEventListener('click',()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pretty(circ)],{type:'application/json'}));
+  a.download=(circ.nome||'circuito').replace(/[^\wÀ-ÿ -]/g,'').trim().replace(/\s+/g,'-')+'.json';document.body.appendChild(a);a.click();a.remove();jmsg('Descarregado para a pasta de transferências.')}catch(e){jmsg('Este sítio não deixa descarregar. Usa Copiar.',true)}});
+$('cname').addEventListener('change',e=>{edit(()=>{circ.nome=e.target.value.slice(0,80)})});
+/* ---------- modo Aprender: visita guiada ---------- */
+let userCirc=null,lstep=0,LHL={c:new Set(),p:new Set()};
+const LBASE={formato:FORMATO,versao:1,nome:'Aula: circuito básico',componentes:[
+  {id:'V1',tipo:'fonte',x:-4.5,y:0,rot:90,tensao:9},
+  {id:'SW1',tipo:'interruptor',x:-2,y:-2.5,rot:0,ligado:true},
+  {id:'R1',tipo:'resistencia',x:1,y:-2.5,rot:0,valor:470,potencia:.25},
+  {id:'LED1',tipo:'led',x:3.5,y:-2.5,rot:0,cor:'vermelho'}],
+ pistas:[{id:'P1',pontos:[[-4.5,-.9],[-4.5,-2.5],[-2.6,-2.5]],inicio:{comp:'V1',pino:0},fim:{comp:'SW1',pino:0}},
+  {id:'P2',pontos:[[-1.4,-2.5],[.4,-2.5]],inicio:{comp:'SW1',pino:1},fim:{comp:'R1',pino:0}},
+  {id:'P3',pontos:[[1.6,-2.5],[2.9,-2.5]],inicio:{comp:'R1',pino:1},fim:{comp:'LED1',pino:0}},
+  {id:'P4',pontos:[[4.1,-2.5],[5,-2.5],[5,2.5],[-4.5,2.5],[-4.5,.9]],inicio:{comp:'LED1',pino:1},fim:{comp:'V1',pino:1}}]};
+function addParalelo(c){
+  c.componentes.push({id:'R2',tipo:'resistencia',x:.75,y:0,rot:0,valor:1000,potencia:.25},{id:'LED2',tipo:'led',x:4,y:0,rot:0,cor:'verde'});
+  c.pistas.push({id:'P5',pontos:[[-.5,-2.5],[-.5,0],[.15,0]],inicio:null,fim:{comp:'R2',pino:0}},
+    {id:'P6',pontos:[[1.35,0],[3.4,0]],inicio:{comp:'R2',pino:1},fim:{comp:'LED2',pino:0}},
+    {id:'P7',pontos:[[4.6,0],[5,0]],inicio:{comp:'LED2',pino:1},fim:null})}
+const L_=id=>circ.componentes.find(c=>c.id===id);
+const setV=v=>c=>{L_('V1').tensao=v},setR=v=>c=>{L_('R1').valor=v};
+const virarLED=()=>{const d=L_('LED1');d.rot=d.rot?0:180;for(const t of circ.pistas)for(const k of['inicio','fim'])if(t[k]&&t[k].comp==='LED1')t[k].pino=1-t[k].pino};
+const ALL=['V1','SW1','R1','LED1'];
+const STEPS=[
+ {t:'O teu primeiro circuito',hl:{c:ALL,p:['P1','P2','P3','P4']},
+  h:'Isto é um circuito simples: uma <b>fonte</b> (V1), um <b>interruptor</b> (SW1), uma <b>resistência</b> (R1) e um <b>LED</b> (LED1), ligados por <b>pistas</b> de cobre.<br><br>A corrente sai do <b>+</b> da fonte, dá a volta pelas pistas e regressa ao <b>−</b>. Tem de ser um <b>caminho fechado</b>, como uma pista de corridas.<br><br>Passa o rato por cima das pistas e dos componentes para veres os números de cada um.'},
+ {t:'Tensão: volts (V)',hl:{c:['V1'],p:['P1']},acts:[['3 V',setV(3)],['5 V',setV(5)],['9 V',setV(9)],['12 V',setV(12)]],
+  h:'A <b>tensão</b> é a “pressão” elétrica: a força que empurra a corrente. Mede-se em <b>volts</b> (V).<br><br>A fonte V1 tem agora <b>{VS:V1}</b>. As etiquetas amarelas mostram a tensão de cada pista em relação ao − da fonte: a pista P1, logo à saída do +, está a <b>{V:P1}</b>.<br><br>Experimenta mudar a fonte e vê os números (e o brilho do LED) a mudar.'},
+ {t:'Corrente: amperes (A)',hl:{c:['R1','LED1'],p:['P1','P2','P3','P4']},acts:[['Fonte de 3 V',setV(3)],['Fonte de 9 V',setV(9)],['Fonte de 12 V',setV(12)]],
+  h:'A <b>corrente</b> é a quantidade de eletricidade que passa por segundo, como o caudal de água num cano. Mede-se em <b>amperes</b> (A).<br><br>1 A é muito para eletrónica, por isso usa-se o <b>miliampere</b>: 1 A = 1000 mA.<br><br>As bolinhas amarelas são a corrente: quanto mais depressa andam, mais corrente passa. Agora passam <b>{I:R1}</b> pelo circuito. Muda a fonte e repara na velocidade.'},
+ {t:'Circuito aberto',setup:c=>{c.componentes[1].ligado=false},hl:{c:['SW1'],p:['P1','P2']},acts:[['Ligar / desligar o SW1',()=>{const s=L_('SW1');s.ligado=!s.ligado}]],
+  h:'O interruptor SW1 está agora <b>{SW:SW1}</b>.<br><br>Com ele desligado, a corrente pára em <b>todo</b> o circuito, porque deixa de haver caminho de volta: passam <b>{I:R1}</b>.<br><br>Mas a pista P1, antes do interruptor, continua a <b>{V:P1}</b>. A <b>tensão continua lá</b>, como a pressão num cano com a torneira fechada. As pistas depois do interruptor ficam “soltas”: não têm ligação a nada que lhes dê tensão.'},
+ {t:'Resistência: ohms (Ω)',hl:{c:['R1'],p:[]},acts:[['220 Ω',setR(220)],['470 Ω',setR(470)],['1 kΩ',setR(1000)],['10 kΩ',setR(10000)]],
+  h:'A <b>resistência</b> trava a corrente, como um cano mais estreito. Mede-se em <b>ohms</b> (Ω); 1 kΩ = 1000 Ω.<br><br>Mais ohms, menos corrente. A R1 tem <b>{R:R1}</b> e deixa passar <b>{I:R1}</b>.<br><br>O valor está escrito nas <b>riscas coloridas</b>: {B:R1}. Troca a resistência e vê as cores, a corrente e o brilho do LED mudarem.'},
+ {t:'A tensão “cai” na resistência',hl:{c:['R1'],p:['P2','P3']},acts:[['220 Ω',setR(220)],['470 Ω',setR(470)],['1 kΩ',setR(1000)]],
+  h:'Antes da R1, a pista P2 está a <b>{V:P2}</b>. Depois dela, a pista P3 está só a <b>{V:P3}</b>.<br><br>A resistência “ficou” com <b>{VR:R1}</b>. Chama-se <b>queda de tensão</b>, e o que sobra vai para o LED.<br><br>É por isso que, ao medir com o multímetro, a tensão vai baixando à medida que avanças no circuito, e é assim que se descobre onde está um problema.'},
+ {t:'A Lei de Ohm',hl:{c:['R1'],p:['P2','P3']},acts:[['Fonte 5 V',setV(5)],['Fonte 9 V',setV(9)],['Fonte 12 V',setV(12)],['R1 = 470 Ω',setR(470)],['R1 = 1 kΩ',setR(1000)]],
+  h:'As três coisas estão ligadas por uma regra simples, a <b>Lei de Ohm</b>:<br><b>Corrente = Tensão ÷ Resistência</b> (I = V ÷ R).<br><br>Na R1: <b>{VR:R1} ÷ {R:R1} = {I:R1}</b>.<br><br>Mais tensão, mais corrente; mais resistência, menos corrente. Experimenta os botões e confirma a conta.'},
+ {t:'O LED só conduz num sentido',hl:{c:['LED1'],p:['P3','P4']},acts:[['Virar o LED ao contrário',virarLED],['Fonte de 1,5 V',setV(1.5)],['Fonte de 9 V',setV(9)]],
+  h:'Um LED é um <b>díodo</b>: só deixa passar corrente do <b>ânodo</b> (+, a perna comprida) para o <b>cátodo</b> (−). E precisa de uma tensão mínima para acender: uns 1,8 V no vermelho.<br><br>Agora o LED recebe <b>{VR:LED1}</b> e passam <b>{I:LED1}</b>.<br><br>Vira-o ao contrário: a corrente pára. Depois volta a virá-lo e experimenta uma fonte de 1,5 V, que não chega para ele acender.'},
+ {t:'Potência: watts (W)',hl:{c:['R1'],p:[]},acts:[['Fonte de 9 V (e R1 nova)',()=>{setV(9)();delete L_('R1').queimado}],['Fonte de 15 V',setV(15)],['Fonte de 24 V',setV(24)]],
+  h:'A <b>potência</b> é quanta energia um componente gasta por segundo. Quase toda vira calor (ou luz, no LED). Mede-se em <b>watts</b> (W):<br><b>Potência = Tensão × Corrente</b> (P = V × I).<br><br>A R1 gasta <b>{VR:R1} × {I:R1} = {P:R1}</b>.<br><br>Uma resistência comum aguenta 0,25 W. Com 15 V passa disso e começa a <b>aquecer</b> (sai fumo). Com 24 V gasta mais do dobro e <b>queima</b>: abre o circuito e a corrente pára. Experimenta os três botões.'},
+ {t:'Em paralelo: dois caminhos',setup:addParalelo,hl:{c:['V1','R1','LED1','R2','LED2'],p:['P5','P6','P7']},
+  h:'Juntei um segundo ramo: a R2 (1 kΩ) e um LED verde. Agora a corrente tem <b>dois caminhos</b> e divide-se:<br>• ramo de cima: <b>{I:R1}</b><br>• ramo de baixo: <b>{I:R2}</b><br><br>A fonte dá a <b>soma</b> dos dois: <b>{I:V1}</b>.<br><br>Os dois ramos recebem a mesma tensão da fonte. Como a R2 é maior, passa menos corrente por ela e o LED verde brilha menos.'},
+ {t:'Onde pôr o interruptor?',setup:addParalelo,hl:{c:['SW1','SW2'],p:[]},
+  acts:[['Ligar / desligar o SW1',()=>{const s=L_('SW1');s.ligado=!s.ligado}],['Pôr um interruptor só no ramo verde',()=>{if(!L_('SW2'))circ.componentes.push({id:'SW2',tipo:'interruptor',x:2.25,y:0,rot:0,ligado:true})}],['Ligar / desligar o SW2',()=>{const s=L_('SW2');if(s)s.ligado=!s.ligado}]],
+  h:'O SW1 está no caminho <b>comum</b> aos dois ramos: desligá-lo apaga os <b>dois</b> LEDs, porque a corrente de ambos tem de passar por ele.<br><br>Para controlar só um LED, o interruptor tem de estar <b>dentro do ramo</b> desse LED.<br><br>Põe um interruptor no ramo verde e desliga-o: o LED vermelho continua aceso.'},
+ {t:'O multímetro',custom:'mm',hl:{c:['V1'],p:[]},
+  h:'O <b>multímetro</b> é a ferramenta para medir tudo o que aprendeste: tensão, corrente e resistência. Tem um <b>seletor</b> que escolhe o que medir e <b>duas pontas</b>: a preta vai sempre à tomada <b>COM</b>; a vermelha muda conforme o modo.<br><br>Roda o seletor (arrasta o botão, clica num modo ou usa as setas) e vê para que serve cada posição. O visor mostra o que mediria no circuito da aula, e o componente medido fica realçado na placa.'},
+ {t:'Agora é contigo',hl:{c:[],p:[]},acts:[['Abrir este circuito no Editar','editar'],['Voltar ao meu circuito','sair']],
+  h:'Já conheces o essencial:<br>• <b>Tensão</b> (V, volts): a força que empurra.<br>• <b>Corrente</b> (A, amperes): o que passa.<br>• <b>Resistência</b> (Ω, ohms): o que trava.<br>• <b>Potência</b> (W, watts): o que se gasta.<br><br>E as duas contas: <b>I = V ÷ R</b> e <b>P = V × I</b>.<br><br>Podes levar este circuito para o modo Editar e experimentar à vontade, ou voltar ao teu circuito.'}
+];
+function lessonGo(i){lstep=Math.max(0,Math.min(STEPS.length-1,i));const s=STEPS[lstep],c=JSON.parse(JSON.stringify(LBASE));if(s.setup)s.setup(c);
+  circ=normalizar(c).circ;sel=null;LHL={c:new Set(s.hl.c),p:new Set(s.hl.p)};changed()}
+function lfill(h){return h.replace(/\{(\w+):(\w+)\}/g,(m,k,id)=>{const c=L_(id),r=sim.comp[id];
+  switch(k){case'V':return sim.tsolta[id]?'solta (sem tensão definida)':fmtV(sim.tv[id]||0);case'VS':return c?fmtV(c.tensao):'?';case'I':return r?fmtI(r.i):'0 mA';
+    case'VR':return r?fmtV(Math.abs(r.va-r.vb)):'?';case'R':return c?fmtOhm(c.valor):'?';case'P':return r?fmt(Math.abs(r.va-r.vb)*Math.abs(r.i),3)+' W':'?';
+    case'SW':return c&&c.ligado?'ligado':'desligado';case'B':return c?bandas(c.valor).map(b=>b[0]).join(', '):''}return m})}
+function renderLesson(P){const s=STEPS[lstep];
+  const warns=[...LHL.c].flatMap(id=>sim.comp[id]?sim.comp[id].warn.map(w=>`<p class="warn">${esc(id)}: ${esc(w)}</p>`):[]).join('');
+  P.innerHTML=`<div class="tag">Passo ${lstep+1} de ${STEPS.length}</div><h2>${s.t}</h2><p>${lfill(s.h)}</p>${s.custom==='mm'?'<div id="mm"></div>':''}${warns}
+    ${s.acts?`<div><div class="tag" style="margin-bottom:6px">Experimenta</div><div class="chipset">${s.acts.map((a,i)=>`<button data-la="${i}">${a[0]}</button>`).join('')}</div></div>`:''}
+    <div class="row" style="justify-content:space-between"><button class="btn" data-act="lprev" ${lstep?'':'disabled'}>← Anterior</button><button class="btn pri" data-act="lnext" ${lstep<STEPS.length-1?'':'hidden'}>Seguinte →</button></div>`;
+  FL.classList.toggle('wide',!!s.custom);if(s.custom==='mm')mmMount()}
+function lessonAct(i){const a=STEPS[lstep].acts[i][1];if(a==='editar'){trocarCircuito();const lc=circ;circ=userCirc;userCirc=null;mode='editar';snap();circ=lc;circ.nome='Circuito da aula';sel=null;setTool('sel');changed();return}
+  if(a==='sair'){setMode('testar');return}a();changed()}
+function setMode(m){if(m===mode)return;guardarFicheiro(!recusou);if(mode==='aprender'&&userCirc){circ=userCirc;userCirc=null}mode=m;sel=null;setTool('sel');
+  if(m==='aprender'){userCirc=circ;flState.hidden=false;flState.min=false;applyFloat();lessonGo(0);return}changed()}
+
+/* ---------- multímetro interativo (modo Aprender) ---------- */
+let mmPos=1;
+const MM=[
+ {k:'off',lab:'OFF',nome:'Desligado',hl:[],jack:[],
+  para:'O multímetro está desligado.',como:'Roda o seletor para escolher o que queres medir. No fim, volta sempre a pô-lo em OFF para não gastar a pilha dele.'},
+ {k:'vdc',lab:'V⎓',nome:'Tensão contínua (V⎓)',hl:['V1'],jack:['com','v'],ler:()=>[(+L_('V1').tensao).toFixed(2),'V'],
+  para:'Medir tensão de pilhas, baterias, carregadores USB e de qualquer ponto de uma placa. É o modo que mais vais usar para encontrar avarias.',
+  como:'Circuito <b>ligado</b>. Ponta preta no − da fonte (ou em GND) e ponta vermelha no ponto que queres medir. O multímetro fica <b>ao lado</b> do circuito (em paralelo): não precisas de cortar nada.',
+  escala:'Os números deste setor (por exemplo 200m, 2, 20, 200, 600) são <b>escalas</b> do mesmo modo: escolhe a primeira maior do que o valor que esperas. Para uma pilha de 9 V, usa 20. Muitos multímetros escolhem a escala sozinhos (“auto”).',
+  aqui:()=>`Nos terminais da fonte V1 mediria <b>${fmtV(L_('V1').tensao)}</b>.`},
+ {k:'vac',lab:'V~',nome:'Tensão alternada (V~)',hl:[],jack:['com','v'],ler:()=>['230','V~'],
+  para:'Medir tensão alternada, como a das tomadas de casa (230 V em Portugal). Placas com pilhas e USB não têm tensão alternada.',
+  como:'Igual à tensão contínua: pontas em paralelo, preta em COM e vermelha em VΩmA.',
+  aviso:'<b>Perigo:</b> 230 V pode matar. Não meças tomadas nem aparelhos ligados à rede sem formação e um multímetro próprio para isso (categoria CAT III).',
+  aqui:()=>'O circuito da aula só tem corrente contínua, por isso aqui não mediria nada.'},
+ {k:'ohm',lab:'Ω',nome:'Resistência (Ω)',hl:['R1'],jack:['com','v'],ler:()=>{const v=L_('R1').valor;return v>=1000?[fmt(v/1000,2).replace(',','.'),'kΩ']:[String(v),'Ω']},
+  para:'Medir o valor de uma resistência, ver se uma lâmpada tem o filamento inteiro ou se um fio está partido.',
+  como:'Circuito <b>desligado</b> (sem pilha). Se puderes, tira o componente da placa, porque os outros componentes ligados a ele alteram a medida. Encosta uma ponta em cada perna; aqui não há + nem −.',
+  escala:'“OL” no visor quer dizer resistência enorme: o caminho está <b>aberto</b> (fio partido, resistência queimada).',
+  aqui:()=>`Na R1, fora do circuito, mediria <b>${fmtOhm(L_('R1').valor)}</b>; confirma pelas cores: ${bandas(L_('R1').valor).map(b=>b[0]).join(', ')}.`},
+ {k:'dio',lab:'dio',nome:'Díodo e continuidade',hl:['LED1'],jack:['com','v'],ler:()=>['1.80','V'],
+  para:'Duas coisas no mesmo sítio. <b>Continuidade:</b> o multímetro apita se os dois pontos estiverem ligados, o que serve para ver se uma pista ou um fio estão inteiros. <b>Díodo:</b> testa díodos e LEDs.',
+  como:'Circuito <b>desligado</b>. Para um LED: ponta vermelha no ânodo (perna comprida), preta no cátodo. Mostra ~1,8 V (e às vezes o LED acende fraquinho). Ao contrário, deve mostrar OL. Se der 0 nos dois sentidos, o díodo está em curto; se der OL nos dois, está aberto.',
+  aqui:()=>'No LED1 vermelho mediria cerca de <b>1,8 V</b> num sentido e OL no outro.'},
+ {k:'ma',lab:'mA⎓',nome:'Corrente pequena (mA⎓)',hl:['R1','LED1'],jack:['com','v'],ler:()=>[(Math.abs(sim.comp.R1?sim.comp.R1.i:0)*1000).toFixed(1),'mA'],
+  para:'Medir quanta corrente passa num caminho, até umas centenas de miliamperes (LEDs, sensores, pequenos circuitos).',
+  como:'Aqui é diferente: tens de <b>abrir o circuito</b> e pôr o multímetro <b>no meio</b>, para a corrente passar por dentro dele (em série). Por exemplo, tira uma perna da resistência da placa e liga as pontas uma de cada lado da abertura.',
+  aviso:'<b>Erro clássico:</b> neste modo, nunca encostes as pontas aos dois lados de uma fonte, como farias para medir tensão. Isso é um curto-circuito através do multímetro e queima o fusível dele.',
+  aqui:()=>`No caminho da R1 e do LED1 mediria <b>${fmtI(sim.comp.R1?sim.comp.R1.i:0)}</b>, igual antes e depois da resistência.`},
+ {k:'a10',lab:'10A',nome:'Corrente grande (10 A⎓)',hl:[],jack:['com','a10'],ler:()=>['0.03','A'],
+  para:'Medir correntes grandes, como as de motores, lâmpadas ou fitas de LEDs, até 10 A.',
+  como:'Também em série, como na corrente pequena, mas a ponta vermelha muda para a tomada <b>10A</b>. Se não sabes quanta corrente vai passar, começa sempre aqui e só depois passa para mA.',
+  aviso:'Medições curtas: com correntes perto de 10 A, não mais de uns 10 segundos de cada vez. No fim, volta a pôr a ponta vermelha em VΩmA, senão a próxima medida de tensão faz um curto.',
+  aqui:()=>`O circuito da aula puxa só ${fmtI(sim.comp.R1?sim.comp.R1.i:0)}, que nesta escala aparece como 0,03 A (pouco preciso). Para este circuito, o modo mA é melhor.`}];
+function mmAng(i){return -90+i*360/MM.length}
+function mmSVG(){const m=MM[mmPos],cx=150,cy=262,ON='#e0362c',jx={a10:75,com:150,v:225};
+  const pos=(i,r)=>{const a=mmAng(i)*Math.PI/180;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]};
+  const rd=m.ler?m.ler():['',''];
+  const labs=MM.map((o,i)=>{const [x,y]=pos(i,96),[x1,y1]=pos(i,70),[x2,y2]=pos(i,80),on=i===mmPos;
+    const txt=o.k==='dio'?`<path d="M${x-12} ${y}h6m0-6v12l9-6z m9-6v12" fill="${on?'#f5c400':'#ddd'}" stroke="${on?'#f5c400':'#ddd'}" stroke-width="1.5"/><path d="M${x+7} ${y-5}q4 5 0 10M${x+11} ${y-8}q6 8 0 16" fill="none" stroke="${on?'#f5c400':'#ddd'}" stroke-width="1.4"/>`
+      :`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="15" font-weight="700" fill="${on?'#f5c400':'#e8e8e8'}">${o.lab}</text>`;
+    return`<g data-mm="${i}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="19" fill="transparent"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${on?'#f5c400':'#999'}" stroke-width="3"/>${txt}</g>`}).join('');
+  const [px,py]=pos(mmPos,48);
+  const jack=(k,lab,red)=>{const on=m.jack.includes(k),col=k==='com'?'#111':ON;
+    return`<circle cx="${jx[k]}" cy="402" r="15" fill="#1a1a1a" stroke="${red?ON:'#666'}" stroke-width="3"/><circle cx="${jx[k]}" cy="402" r="6" fill="#444"/>
+    ${on?`<circle cx="${jx[k]}" cy="402" r="9" fill="${col}" stroke="#fff" stroke-width="1.5"/><path d="M${jx[k]} 411v28" stroke="${col}" stroke-width="5" stroke-linecap="round"/>`:''}
+    <text x="${jx[k]}" y="${k==='com'?378:378}" text-anchor="middle" font-size="12" font-weight="700" fill="#e8e8e8">${lab}</text>`};
+  return`<svg viewBox="0 0 300 450" width="100%" style="max-width:300px;display:block;margin:0 auto;touch-action:none" role="img" aria-label="Multímetro no modo ${m.nome}">
+  <rect x="6" y="6" width="288" height="438" rx="30" fill="#f2b705"/><rect x="22" y="22" width="256" height="406" rx="18" fill="#2b2e31"/>
+  <rect x="42" y="40" width="216" height="92" rx="8" fill="#9fb08a" stroke="#1c1f21" stroke-width="4"/>
+  <text x="230" y="102" text-anchor="end" font-family="ui-monospace,Consolas,monospace" font-size="46" font-weight="700" fill="#1d2418" opacity="${m.k==='off'?0:1}">${rd[0]}</text>
+  <text x="240" y="122" text-anchor="end" font-size="15" font-weight="700" fill="#1d2418">${rd[1]}</text>
+  ${m.k==='dio'?'<text x="58" y="62" font-size="12" font-weight="700" fill="#1d2418">·)) díodo</text>':''}
+  <text x="150" y="152" text-anchor="middle" font-size="12" fill="#c9c9c9" letter-spacing="1">multímetro</text>
+  <circle cx="${cx}" cy="${cy}" r="62" fill="#1c1d1f" stroke="#555" stroke-width="2"/>${labs}
+  <g data-knob style="cursor:grab"><circle cx="${cx}" cy="${cy}" r="44" fill="#3a3d41" stroke="#666" stroke-width="2"/>
+  <rect x="${cx-9}" y="${cy-44}" width="18" height="88" rx="8" fill="#55595e" transform="rotate(${mmAng(mmPos)+90} ${cx} ${cy})"/>
+  <line x1="${cx}" y1="${cy}" x2="${px}" y2="${py}" stroke="#f5c400" stroke-width="4" stroke-linecap="round"/></g>
+  ${jack('a10','10A',true)}${jack('com','COM',false)}${jack('v','VΩmA',true)}</svg>`}
+function mmInfo(){const m=MM[mmPos],J={com:'COM (ponta preta)',v:'VΩmA (ponta vermelha)',a10:'10A (ponta vermelha)'};
+  return`<h3 style="margin:4px 0 0;font-size:18px">${m.nome}</h3><p>${m.para}</p>
+  ${m.jack.length?`<p class="small" style="font-size:14px"><b>Pontas:</b> ${m.jack.map(j=>J[j]).join(' + ')}</p>`:''}
+  <p><b>Como medir:</b> ${m.como}</p>${m.escala?`<p class="small" style="font-size:14px">${m.escala}</p>`:''}
+  ${m.aviso?`<p class="warn">${m.aviso}</p>`:''}${m.aqui?`<p style="border-left:4px solid var(--cur);padding-left:10px">${m.aqui()}</p>`:''}
+  <div class="row" style="justify-content:center"><button class="btn" data-mmstep="-1" aria-label="Rodar para a esquerda">◀ Rodar</button><button class="btn" data-mmstep="1" aria-label="Rodar para a direita">Rodar ▶</button></div>`}
+function mmSet(i){mmPos=(i+MM.length)%MM.length;LHL={c:new Set(MM[mmPos].hl),p:new Set()};build();const el=document.getElementById('mm');if(el){el.querySelector('.mmsvg').innerHTML=mmSVG();el.querySelector('.mminfo').innerHTML=mmInfo()}}
+function mmMount(){const el=document.getElementById('mm');if(!el)return;el.innerHTML=`<div class="mmsvg">${mmSVG()}</div><div class="mminfo" style="display:flex;flex-direction:column;gap:10px">${mmInfo()}</div>`;
+  LHL={c:new Set(MM[mmPos].hl),p:new Set()};styleAll();
+  let drag=false;const ang=e=>{const svg=el.querySelector('svg'),pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(svg.getScreenCTM().inverse());return Math.atan2(q.y-262,q.x-150)*180/Math.PI};
+  el.addEventListener('pointerdown',e=>{const k=e.target.closest('[data-knob]'),g=e.target.closest('[data-mm]');if(g){mmSet(+g.dataset.mm);return}if(k){drag=true;el.setPointerCapture(e.pointerId);e.preventDefault()}});
+  el.addEventListener('pointermove',e=>{if(!drag)return;let a=ang(e)+90;a=(a+360)%360;const i=Math.round(a/(360/MM.length))%MM.length;if(i!==mmPos)mmSet(i)});
+  el.addEventListener('pointerup',()=>{drag=false});
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-mmstep]');if(b)mmSet(mmPos+ +b.dataset.mmstep)})}
+
+/* ---------- topo ---------- */
+/* ---------- guardar num ficheiro .json (File System Access, Chrome/Edge) ---------- */
+let fh=null,fhName='',lastSaved='',gen=0,recusou=false;const FS=typeof window.showSaveFilePicker==='function';
+const idb=(()=>{let p;return()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('rastreador',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))})();
+async function kvSet(k,v){try{const db=await idb();await new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}
+async function kvGet(k){try{const db=await idb();return await new Promise((res,rej)=>{const r=db.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}catch(e){return null}}
+function saveUI(err){const b=$('guardar'),st=$('gstat');
+  b.title=err||(fh?`Guarda em ${fhName}${lastSaved?' (última vez às '+lastSaved+')':''}. Também guarda sozinho quando mudas de modo. Ctrl+S`:FS?'Guardar o circuito num ficheiro .json (Ctrl+S). Depois disso, guarda sozinho sempre que mudas de modo.':'Este navegador não deixa guardar diretamente num ficheiro: usa “Descarregar .json”. O circuito fica guardado no navegador.');
+  st.textContent=err?'Não guardou':fh?(lastSaved?`${fhName} · ${lastSaved}`:fhName):'Só no navegador';st.style.color=err?'var(--bad)':''}
+async function guardarFicheiro(pedir){const txt=pretty(mode==='aprender'&&userCirc?userCirc:circ),nome=((mode==='aprender'&&userCirc?userCirc:circ).nome||'circuito').replace(/[^\wÀ-ÿ -]/g,'').trim().replace(/\s+/g,'-')||'circuito',g=gen;let h=fh;
+  try{if(!h){if(!FS||!pedir)return false;
+      h=await window.showSaveFilePicker({suggestedName:nome+'.json',startIn:'desktop',types:[{description:'Circuito (JSON)',accept:{'application/json':['.json']}}]});
+      if(g===gen){fh=h;fhName=h.name;kvSet('ficheiro',h)}}
+    if(h.queryPermission&&(await h.queryPermission({mode:'readwrite'}))!=='granted'&&(!pedir||(await h.requestPermission({mode:'readwrite'}))!=='granted'))return false;
+    const w=await h.createWritable();await w.write(txt);await w.close();
+    if(g===gen){lastSaved=new Date().toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'});saveUI()}return true}
+  catch(e){if(e.name==='AbortError')recusou=true;else saveUI('Não consegui guardar no ficheiro ('+e.message+'). O circuito continua guardado no navegador.');return false}}
+/* o circuito vai ser trocado por outro: guarda o atual no ficheiro dele e desliga-o (o próximo pede ficheiro novo) */
+function trocarCircuito(){guardarFicheiro(false);gen++;fh=null;fhName='';lastSaved='';kvSet('ficheiro',null);saveUI()}
+kvGet('ficheiro').then(h=>{if(h&&!fh){fh=h;fhName=h.name;saveUI()}});
+$('guardar').addEventListener('click',()=>{recusou=false;guardarFicheiro(true)});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();recusou=false;guardarFicheiro(true)}});
+if(typeof window.showOpenFilePicker==='function')$('jfile').closest('label').addEventListener('click',async e=>{e.preventDefault();
+  try{const [h]=await window.showOpenFilePicker({types:[{description:'Circuito (JSON)',accept:{'application/json':['.json']}}]});const txt=await (await h.getFile()).text();
+    trocarCircuito();carregar(txt,'Ficheiro');gen++;fh=h;fhName=h.name;kvSet('ficheiro',h);saveUI()}catch(err){}});
+saveUI();
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+$('undo').addEventListener('click',doUndo);
+$('novo').addEventListener('click',()=>{if(mode==='aprender')setMode('editar');trocarCircuito();snap();circ=normalizar({nome:'Circuito novo',componentes:[{id:'V1',tipo:'fonte',x:-4.5,y:0,rot:90,tensao:9}]}).circ;sel=null;mode='editar';setTool('sel');changed()});
+$('exemplo').addEventListener('click',()=>{if(mode==='aprender')setMode('testar');trocarCircuito();snap();circ=normalizar(EXEMPLO).circ;sel=null;changed()});
+applyFloat();setTool('sel');changed();
