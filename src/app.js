@@ -179,6 +179,8 @@ const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),plane=new THREE.Plane(ne
 function setPtr(e){const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,cam)}
 function hit(e){setPtr(e);const h=ray.intersectObjects(pick,true).find(i=>!i.object.isSprite);if(!h)return null;let o=h.object;if(o.userData.trace)return{k:'p',id:o.userData.trace};
   while(o&&!o.userData.id)o=o.parent;return o?{k:'c',id:o.userData.id}:null}
+/* no modo pista, se o rato estiver em cima de um componente, usa o ponto do componente (e não o da placa por trás dele) */
+function pistaPt(e){setPtr(e);const h=ray.intersectObjects(pick,true).find(i=>!i.object.isSprite&&!i.object.userData.trace);return h?[h.point.x,h.point.z]:planePt(e)}
 function planePt(e){setPtr(e);const p=new THREE.Vector3();return ray.ray.intersectPlane(plane,p)?[p.x,p.z]:null}
 const r2=v=>Math.round(v*100)/100,grid=v=>Math.round(v/.25)*.25;
 function snapAt(x,z){let best=null,bd=.4;
@@ -199,10 +201,11 @@ const ghost=new THREE.Mesh(new THREE.BoxGeometry(1.4,.4,.7),new THREE.MeshBasicM
 const ring=new THREE.Mesh(new THREE.RingGeometry(.2,.3,24),new THREE.MeshBasicMaterial({color:0xf5c400,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
 const prevLine=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xf5c400}));prevLine.visible=false;scene.add(prevLine);
 function withCorner(pts,p){const l=pts[pts.length-1];return(l[0]!==p[0]&&l[1]!==p[1])?[...pts,[p[0],l[1]],p]:[...pts,p]}
-function showPreview(p){if(!drawing){prevLine.visible=false;return}const pts=withCorner(drawing.pts,p).map(q=>V3(q[0],q[1],.1));prevLine.geometry.setFromPoints(pts);prevLine.visible=true}
+let ortho=false;
+function showPreview(p){if(!drawing){prevLine.visible=false;return}const pts=(ortho?withCorner(drawing.pts,p):[...drawing.pts,p]).map(q=>V3(q[0],q[1],.1));prevLine.geometry.setFromPoints(pts);prevLine.visible=true}
 function addPoint(s){if(!drawing){drawing={pts:[s.p],inicio:s.ref||null,seg0:s.seg||null};hintUpdate();return}
   const l=drawing.pts[drawing.pts.length-1];if(l[0]===s.p[0]&&l[1]===s.p[1]){if(drawing.pts.length>=2)finish(null);return}
-  drawing.pts=withCorner(drawing.pts,s.p);if(s.ref||s.onV)finish(s.ref||null,s.seg)}
+  drawing.pts=ortho?withCorner(drawing.pts,s.p):[...drawing.pts,s.p];if(s.ref||s.onV)finish(s.ref||null,s.seg)}
 function finish(ref,seg1){const d=drawing;drawing=null;prevLine.visible=false;
   if(d&&d.pts.length>=2){let n=1;while(circ.pistas.some(p=>p.id==='P'+n))n++;
     edit(()=>{juntar(d.seg0,d.pts[0]);juntar(seg1,d.pts[d.pts.length-1]);circ.pistas.push({id:'P'+n,pontos:d.pts,inicio:d.inicio,fim:ref})})}hintUpdate()}
@@ -211,8 +214,8 @@ renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.cli
   if(mode==='editar'&&tool==='sel'&&e.button===0){const h=hit(e);if(h&&h.k==='c'){drag={id:h.id,moved:false};ctr.enabled=false}}});
 renderer.domElement.addEventListener('pointermove',e=>{
   if(drag){const p=planePt(e);if(!p)return;const c=byId(drag.id),nx=r2(grid(p[0])),nz=r2(grid(p[1]));if(nx!==c.x||nz!==c.y){if(!drag.moved){snap();drag.moved=true}c.x=nx;c.y=nz;changed()}return}
-  if(mode==='editar'&&tool!=='sel'){const p=planePt(e);if(!p)return;const s=snapAt(p[0],p[1]);
-    if(tool==='pista'){ring.visible=!!(s.ref||s.onV);ring.position.set(s.p[0],.12,s.p[1]);showPreview(s.p);ghost.visible=false}
+  if(mode==='editar'&&tool!=='sel'){const p=planePt(e);if(!p)return;let s=snapAt(p[0],p[1]);
+    if(tool==='pista'){ortho=e.shiftKey;const q=pistaPt(e);if(q){s=snapAt(q[0],q[1])}ring.visible=!!(s.ref||s.onV);ring.position.set(s.p[0],.12,s.p[1]);showPreview(s.p);ghost.visible=false}
     else{ghost.visible=true;ghost.position.set(r2(grid(p[0])),.2,r2(grid(p[1])));ring.visible=false}renderer.domElement.style.cursor='crosshair';return}
   if(down)return;
   const h=hit(e);renderer.domElement.style.cursor=h?'pointer':'grab';showTip(h,e)});
@@ -220,7 +223,7 @@ renderer.domElement.addEventListener('pointerleave',()=>{tip.style.display='none
 renderer.domElement.addEventListener('pointerup',e=>{if(!down&&!drag)return;const moved=down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>6;down=null;
   if(drag){const d=drag;drag=null;ctr.enabled=true;if(!d.moved){sel={k:'c',id:d.id};changed()}else if(cortarPista(byId(d.id)))changed();return}
   if(moved||e.button!==0)return;
-  if(mode==='editar'&&tool==='pista'){const p=planePt(e);if(p)addPoint(snapAt(p[0],p[1]));return}
+  if(mode==='editar'&&tool==='pista'){ortho=e.shiftKey;const p=pistaPt(e);if(p)addPoint(snapAt(p[0],p[1]));return}
   if(mode==='editar'&&PI[tool]){const p=planePt(e);if(!p)return;const k=tool;setTool('sel');placeComp(k,p[0],p[1]);return}
   sel=hit(e);changed()});
 renderer.domElement.addEventListener('dblclick',()=>{if(drawing)finish(null)});
@@ -341,7 +344,7 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if
   rz.addEventListener('pointerup',()=>{if(!w0)return;w0=null;rz.classList.remove('on');try{localStorage.setItem('rastreador-largura',String(pal.offsetWidth))}catch(e){}})}
 function hintUpdate(){const h=$('hint');
   h.textContent=mode==='aprender'?'Visita guiada: lê a janela, carrega em “Experimenta” e passa o rato pelas pistas. Setas do teclado mudam de passo.':mode==='testar'?'Passa o rato por uma pista para ver a tensão. Arrasta para rodar, roda do rato para zoom.':
-    tool==='pista'?(drawing?'Clica para fazer cantos. Termina num pino ou noutra pista, ou com duplo clique / Enter. Esc cancela.':'Clica num pino (círculo amarelo) para começar a pista.'):
+    tool==='pista'?(drawing?'Clica para fazer cantos (a pista vai a direito, também na diagonal; com Shift faz cantos em ângulo reto). Termina num pino ou noutra pista, ou com duplo clique / Enter. Esc cancela.':'Clica num pino (círculo amarelo) para começar a pista.'):
     PI[tool]?`Clica na placa para pôr: ${PI[tool].label}. Esc cancela.`:'Arrasta componentes da gaveta para a placa. Na placa: arrasta para mover, R roda, Delete apaga.';
   $('legend').innerHTML=mode==='testar'?'<span><i style="background:var(--off)"></i>Por testar</span><span><i style="background:var(--next)"></i>Testar a seguir</span><span><i style="background:var(--ok)"></i>Passa corrente</span><span><i style="background:var(--bad)"></i>Problema</span><span><i style="background:var(--cur)"></i>Corrente confirmada (a andar)</span><span><i style="background:#ffe680"></i>Pontos parados: há tensão, mas não passa corrente</span>':
     '<span><i style="background:var(--cur)"></i>Corrente simulada (mais rápida = mais corrente)</span>'}
@@ -421,6 +424,9 @@ function renderDiag(){let m;
   if(mode==='testar'){m=[...TS.msgs];sim.avisos.filter(([id,t])=>/Queimad|Curto/.test(t)).forEach(([id,t])=>m.unshift(['bad',`${id}: ${t}`]))}
   else{m=[];for(const f of circ.componentes.filter(c=>c.tipo==='fonte')){const r=sim.comp[f.id];m.push(['ok',`${f.id} (${fmt(f.tensao)} V) dá ${fmtI(r.i)} ao circuito.`])}
     sim.avisos.forEach(([id,t])=>m.push(['warn',`${id}: ${t}`]));if(!sim.avisos.length)m.push(['ok','Sem avisos: nenhum componente está a trabalhar fora dos seus limites.']);
+    for(const t of circ.pistas)for(let i=1;i<t.pontos.length;i++)for(const c of circ.componentes)for(const k of[0,1]){const q=pinPos(c,k).map(r2);
+      const ligado=[t.inicio,t.fim].some(r=>r&&r.comp===c.id&&r.pino===k);const u=onSeg(q,t.pontos[i-1],t.pontos[i]);
+      if(!ligado&&u!==null&&u>.02&&u<.98)m.push(['warn',`A pista ${t.id} passa por cima do pino ${TYPES[c.tipo].pinos[k]} de ${c.id} e fica ligada a ele. Se não era isso que querias, apaga-a e desenha-a por outro caminho.`])}
     const soltos=circ.componentes.filter(c=>{const r=sim.comp[c.id];return!sim.segs.some(s=>s.net===r.nets[0])||!sim.segs.some(s=>s.net===r.nets[1])});
     if(soltos.length)m.push(['warn',`Com pinos sem pista: ${soltos.map(c=>c.id).join(', ')}. Liga-os com “Desenhar pista”.`])}
   $('diag').innerHTML=m.map(([c,t])=>`<p class="${c}">${esc(t)}</p>`).join('')}
