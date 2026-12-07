@@ -7,8 +7,7 @@ Abre o `index.html` no Chrome ou no Edge. Não precisa de instalação, mas prec
 ## Modos
 
 - **Aprender:** uma visita guiada pela tensão, corrente, resistência, Lei de Ohm, LEDs, potência, circuitos em série e em paralelo, o uso do multímetro (com um multímetro desenhado que se pode rodar), o condensador a carregar ao longo do tempo, o transístor como interruptor e um pisca-pisca com dois transístores.
-- **Testar:** segue-se o circuito componente a componente e responde-se, em cada um, se a energia chega e se passa. A placa mostra até onde a energia foi confirmada e o diagnóstico aponta o componente ou a pista suspeita.
-- **Editar:** arrastam-se componentes a partir de uma gaveta com os símbolos do esquema elétrico e desenham-se as pistas. Os valores mudam-se no painel do componente; as cores da resistência acompanham o valor. A simulação mostra a tensão em cada pista e avisa quando um componente aquece ou queima.
+- **Placa:** monta-se e testa-se no mesmo sítio. Arrastam-se componentes da gaveta (com os símbolos do esquema elétrico), desenham-se as pistas e mudam-se os valores no painel do componente; a simulação mostra a tensão em cada pista e avisa quando um componente aquece ou queima. Para procurar avarias, segue-se o circuito componente a componente e responde-se, em cada um, se a energia chega e se passa: as bolinhas da corrente só avançam até onde já se confirmou, e o diagnóstico aponta o componente ou a pista suspeita. Mudar um componente já testado apaga só as respostas dele.
 
 ## Componentes
 

@@ -56,7 +56,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 </style>
 <header class="top">
   <div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="26" height="20" rx="3" fill="#1d6b3c" stroke="#1d6b3c"/><path d="M7 16h5l2-4 4 8 2-4h5" stroke="#f5c400"/></svg>Rastreador de corrente</div>
-  <div class="modes" role="group" aria-label="Modo"><button data-mode="aprender">Aprender</button><button data-mode="testar">Testar</button><button data-mode="editar">Editar</button></div>
+  <div class="modes" role="group" aria-label="Modo"><button data-mode="aprender">Aprender</button><button data-mode="placa">Placa</button></div>
   <div class="ib">
     <button class="ic" id="guardar" aria-label="Guardar"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-2z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg></button><span id="gstat" class="small" style="max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:6px"></span>
     <button class="ic" id="undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
@@ -198,6 +198,8 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
 .chip.next{border-color:var(--next);background:color-mix(in srgb,var(--next) 16%,transparent)}
 .chip.sel{outline:2px solid var(--ink);outline-offset:2px}
 .diag p{margin:0 0 10px;padding-left:14px;border-left:4px solid var(--off)}
+.diag p.sub{border:0;padding:6px 0 0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.tsec{display:flex;flex-direction:column;gap:12px;padding-top:14px;border-top:1px solid var(--line)}
 .diag p.ok{border-color:var(--ok)}.diag p.bad{border-color:var(--bad)}.diag p.next,.diag p.warn{border-color:var(--next)}
 .jsonp .row{align-items:end}
 .jtools{gap:6px}.jtools .ic{border-color:var(--line);background:var(--panel)}.jtools .ic.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
