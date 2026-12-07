@@ -357,7 +357,7 @@ function hintUpdate(){const h=$('hint');
     PI[tool]?`Clica na placa para pôr: ${PI[tool].label}. Esc cancela.`:'Arrasta componentes da gaveta para a placa. Na placa: arrasta para mover, R roda, Delete apaga.';
   $('legend').innerHTML=mode==='testar'?'<span><i style="background:var(--off)"></i>Por testar</span><span><i style="background:var(--next)"></i>Testar a seguir</span><span><i style="background:var(--ok)"></i>Passa corrente</span><span><i style="background:var(--bad)"></i>Problema</span><span><i style="background:var(--cur)"></i>Corrente confirmada (a andar)</span><span><i style="background:#ffe680"></i>Pontos parados: há tensão, mas não passa corrente</span>':
     '<span><i style="background:var(--cur)"></i>Corrente simulada (mais rápida = mais corrente)</span>'}
-function renderAll(){renderToolbar();hintUpdate();renderPanel();renderList();renderDiag();renderJSON()}
+function renderAll(){renderToolbar();hintUpdate();renderPanel();renderList();renderDiag();renderJSON();tUI()}
 function fieldsFor(c){const f=[];const sel_=(k,opts,lab)=>f.push(`<label class="f">${lab}<select data-f="${k}">${opts.map(([v,t])=>`<option value="${esc(v)}" ${String(c[k])===String(v)?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`);
   const inp=(k,lab,val,hint='')=>f.push(`<label class="f">${lab}<input data-f="${k}" value="${esc(val)}" inputmode="decimal">${hint?`<span class="small">${hint}</span>`:''}</label>`);
   const chips=(k,vals)=>f.push(`<div class="chipset">${vals.map(([v,t])=>`<button data-set="${k}" data-v="${v}">${t}</button>`).join('')}</div>`);
@@ -394,11 +394,11 @@ function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall');FL.s
   const c=byId(sel.id),r=sim.comp[c.id],ty=TYPES[c.tipo],t=T(c.id);
   const warns=r.warn.map(w=>`<p class="warn">${esc(w)}</p>`).join('')+(c.queimado?`${renovado===c.id?'<p class="warn" style="background:color-mix(in srgb,var(--bad) 18%,transparent)">Voltou a queimar logo a seguir: a causa ainda lá está. Corrige-a primeiro (em Editar) e depois renova outra vez.</p>':''}<button class="btn pri" data-act="renovar">Renovar componente (trocar por um novo)</button>`:'')+(r.bypass?'<button class="btn pri" data-act="cut">Pôr em série (cortar a pista entre as pernas)</button>':'');
   if(mode==='editar'){P.innerHTML=`<div><div class="tag">${esc(ty.nome)} · arrasta na placa para mover</div></div><p>${esc(tx(ty.desc,c))}</p>${fieldsFor(c)}
-    <div><div class="tag" style="margin-bottom:6px">Simulação (tensões em relação ao − da fonte)</div>${readout(c)}</div>${warns}
+    <div><div class="tag" style="margin-bottom:6px">Simulação (tensões em relação ao − da fonte)</div><div id="rdo">${readout(c)}</div></div>${c.tipo==='condensador'?tCtl():''}${warns}
     <div class="row"><button class="btn" data-act="rot">Rodar 90°</button><button class="btn danger" data-act="del">Apagar</button></div>`;return}
   const isF=c.tipo==='fonte';
   P.innerHTML=`<div><div class="tag">${esc(ty.nome)}</div></div><p>${esc(tx(ty.desc,c))}</p>
-    <div><div class="tag" style="margin-bottom:6px">Valores esperados (em relação ao − da fonte)</div>${readout(c)}</div>${warns}
+    <div><div class="tag" style="margin-bottom:6px">Valores esperados (em relação ao − da fonte)</div><div id="rdo">${readout(c)}</div></div>${c.tipo==='condensador'?tCtl():''}${warns}
     ${c.tipo==='interruptor'||c.tipo==='botao'||c.tipo==='resistencia'?fieldsFor(c):''}
     ${isF?'':`<div class="q"><span>A energia chega à entrada?</span><div class="seg" data-q="chega">${segB(t.chega)}</div></div>`}
     <div class="q ${!isF&&t.chega!=='sim'?'off':''}"><span>${isF?`A fonte tem tensão (perto de ${fmt(c.tensao)} V)?`:'A corrente passa e sai do outro lado?'}</span><div class="seg" data-q="passa">${segB(t.passa)}</div></div>
@@ -509,11 +509,11 @@ const STEPS=[
  {t:'Onde pôr o interruptor?',setup:addParalelo,hl:{c:['SW1','SW2'],p:[]},
   acts:[['Ligar / desligar o SW1',()=>{const s=L_('SW1');s.ligado=!s.ligado}],['Pôr um interruptor só no ramo verde',()=>{if(!L_('SW2'))circ.componentes.push({id:'SW2',tipo:'interruptor',x:2.25,y:0,rot:0,ligado:true})}],['Ligar / desligar o SW2',()=>{const s=L_('SW2');if(s)s.ligado=!s.ligado}]],
   h:'O SW1 está no caminho <b>comum</b> aos dois ramos: desligá-lo apaga os <b>dois</b> LEDs, porque a corrente de ambos tem de passar por ele.<br><br>Para controlar só um LED, o interruptor tem de estar <b>dentro do ramo</b> desse LED.<br><br>Põe um interruptor no ramo verde e desliga-o: o LED vermelho continua aceso.'},
- {t:'O condensador no tempo',setup:addCond,tempo:true,vel:.25,hl:{c:['C1','LED1'],p:['P4']},acts:[['Esvaziar e recomeçar',recomecar],['Velocidade normal',()=>{tSpeed=1}],['Câmara lenta (¼×)',()=>{tSpeed=.25}]],
-  h:'Pus um <b>condensador</b> (C1, 470 µF) no caminho de volta. Um condensador é como um <b>balde</b>: enche-se de carga e, quando está cheio, já não entra mais nada.<br><br>Até agora tudo era instantâneo. Aqui o <b>tempo</b> conta: o relógio em baixo, à direita, está a correr (em câmara lenta). Vai a <b>{T:0}</b>.<br><br>No início o condensador está vazio e deixa passar corrente: o LED acende. À medida que enche, a corrente diminui até parar e o LED apaga. Agora tem <b>{VC:C1}</b> e passam <b>{I:LED1}</b>.<br><br>Um condensador <b>não deixa passar corrente contínua</b> de forma permanente: só enquanto está a carregar. Carrega em “Esvaziar e recomeçar” para ver outra vez.'},
+ {t:'O condensador no tempo',setup:addCond,tempo:true,vel:.25,hl:{c:['C1','LED1'],p:['P4']},
+  h:'Pus um <b>condensador</b> (C1, 470 µF) no caminho de volta. Um condensador é como um <b>balde</b>: enche-se de carga e, quando está cheio, já não entra mais nada.<br><br>Até agora tudo era instantâneo. Aqui o <b>tempo</b> conta: o relógio aqui em baixo está a correr (em câmara lenta). Vai a <b>{T:0}</b>.<br><br>No início o condensador está vazio e deixa passar corrente: o LED acende. À medida que enche, a corrente diminui até parar e o LED apaga. Agora tem <b>{VC:C1}</b> e passam <b>{I:LED1}</b>.<br><br>Um condensador <b>não deixa passar corrente contínua</b> de forma permanente: só enquanto está a carregar. Carrega em ↻ para o esvaziar e ver outra vez.'},
  {t:'O transístor: um interruptor eletrónico',setup:trocar(QBASE),hl:{c:['Q1','RB1'],p:['P8']},acts:[['Base com 22 kΩ',setRB(22000)],['Base com 470 kΩ',setRB(470000)],['Base com 10 MΩ',setRB(1e7)]],
   h:'O <b>transístor NPN</b> (Q1) tem três pernas: <b>coletor</b> (C), <b>base</b> (B) e <b>emissor</b> (E). Uma corrente <b>pequena</b> a entrar pela base controla uma corrente <b>grande</b> do coletor para o emissor. É um interruptor que se liga com eletricidade, sem dedos.<br><br>Agora entram <b>{IB:Q1}</b> na base e passam <b>{IC:Q1}</b> pelo LED. Estado: <b>{Q:Q1}</b>.<br><br>• <b>Saturação</b>: interruptor fechado, LED aceso no máximo.<br>• <b>Ativo</b>: a corrente do coletor é cerca de 100 vezes a da base (o “ganho”).<br>• <b>Corte</b>: base sem corrente, interruptor aberto.<br><br>Muda a resistência da base e vê o LED a reagir.'},
- {t:'Pisca-pisca com dois transístores',setup:trocar(PISCA),tempo:true,hl:{c:['Q1','Q2','C1','C2'],p:[]},acts:[['Condensadores de 22 µF',setCs(22e-6)],['47 µF',setCs(47e-6)],['100 µF',setCs(100e-6)],['Câmara lenta (¼×)',()=>{tSpeed=.25}],['Velocidade normal',()=>{tSpeed=1}]],
+ {t:'Pisca-pisca com dois transístores',setup:trocar(PISCA),tempo:true,hl:{c:['Q1','Q2','C1','C2'],p:[]},acts:[['Condensadores de 22 µF',setCs(22e-6)],['47 µF',setCs(47e-6)],['100 µF',setCs(100e-6)]],
   h:'Juntando as duas coisas, faz-se um <b>pisca-pisca</b> (chama-se <b>multivibrador astável</b>). Cada transístor liga o seu LED, e cada condensador, ao carregar, <b>desliga o outro</b> transístor durante algum tempo. Assim ficam a revezar-se sozinhos, para sempre.<br><br>Q1 está em <b>{Q:Q1}</b> e Q2 em <b>{Q:Q2}</b>. Tempo: <b>{T:0}</b>.<br><br>Cada LED fica aceso mais ou menos <b>0,7 × R × C</b> segundos (a resistência da base vezes o condensador). Com 22 kΩ e 47 µF dá uns 0,7 s; agora os condensadores têm {C:C1}. Condensadores maiores, pisca mais devagar.<br><br>Era isto que querias com um só condensador: para piscar é preciso um circuito que <b>volte a esvaziá-lo</b>, e aqui são os transístores que o fazem.'},
  {t:'O multímetro',custom:'mm',hl:{c:['V1'],p:[]},
   h:'O <b>multímetro</b> é a ferramenta para medir tudo o que aprendeste: tensão, corrente e resistência. Tem um <b>seletor</b> que escolhe o que medir e <b>duas pontas</b>: a preta vai sempre à tomada <b>COM</b>; a vermelha muda conforme o modo.<br><br>Roda o seletor (arrasta o botão, clica num modo ou usa as setas) e vê para que serve cada posição. O visor mostra o que mediria no circuito da aula, e o componente medido fica realçado na placa.'},
@@ -528,10 +528,10 @@ function lfill(h){return h.replace(/\{(\w+):(\w+)\}/g,(m,k,id)=>{const c=L_(id),
     case'SW':return c&&c.ligado?'ligado':'desligado';case'VC':return r?fmtV(Math.abs(r.carga||0)):'0 V';case'Q':return r?r.modo:'?';case'IB':return r?fmtI(r.ib||0):'?';case'IC':return r?fmtI(r.i):'?';case'T':return fmt(tState.t,2)+' s';case'C':return c?fmt(c.capacitancia*1e6)+' µF':'?';case'B':return c?bandas(c.valor).map(b=>b[0]).join(', '):''}return m})}
 function renderLesson(P){const s=STEPS[lstep];
   const warns=[...LHL.c].flatMap(id=>sim.comp[id]?sim.comp[id].warn.map(w=>`<p class="warn">${esc(id)}: ${esc(w)}</p>`):[]).join('');
-  P.innerHTML=`<div class="tag">Passo ${lstep+1} de ${STEPS.length}</div><h2>${s.t}</h2><p>${lfill(s.h)}</p>${s.custom==='mm'?'<div id="mm"></div>':''}${s.custom==='rc'?'<div id="rc" style="display:flex;flex-direction:column;gap:12px"></div>':''}${warns}
+  P.innerHTML=`<div class="tag">Passo ${lstep+1} de ${STEPS.length}</div><h2>${s.t}</h2><p>${lfill(s.h)}</p>${s.tempo?tCtl():''}${s.custom==='mm'?'<div id="mm"></div>':''}${s.custom==='rc'?'<div id="rc" style="display:flex;flex-direction:column;gap:12px"></div>':''}${warns}
     ${s.acts?`<div><div class="tag" style="margin-bottom:6px">Experimenta</div><div class="chipset">${s.acts.map((a,i)=>`<button data-la="${i}">${a[0]}</button>`).join('')}</div></div>`:''}`;
   const ft=$('ffoot');ft.hidden=false;ft.innerHTML=(lstep?'<button class="btn" data-act="lprev">← Anterior</button>':'')+(lstep<STEPS.length-1?'<button class="btn pri" data-act="lnext" style="margin-left:auto">Seguinte →</button>':'');
-  FL.classList.add('wide','tall');clampFloat();if(s.custom==='mm')mmMount();if(s.custom==='rc')rcMount()}
+  FL.classList.add('wide','tall');clampFloat();tUI();if(s.custom==='mm')mmMount();if(s.custom==='rc')rcMount()}
 function lessonAct(i){const a=STEPS[lstep].acts[i][1];if(a==='editar'){trocarCircuito();const lc=circ;circ=userCirc;userCirc=null;mode='editar';snap();circ=lc;circ.nome='Circuito da aula';sel=null;setTool('sel');changed();return}
   if(a==='sair'){setMode('testar');return}a();changed()}
 function setMode(m){if(m===mode)return;guardarFicheiro(!recusou);tClear();if(mode==='aprender'&&userCirc){circ=userCirc;userCirc=null}mode=m;sel=null;setTool('sel');
@@ -649,8 +649,11 @@ function rcMount(){const el=document.getElementById('rc');if(!el)return;rcRender
 
 /* ---------- simulação no tempo ---------- */
 const IC_PLAY='<svg class="i" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>',IC_PAUSE='<svg class="i" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>';
-function tUI(){const b=$('tplay');b.innerHTML=timeRun?IC_PAUSE:IC_PLAY;b.setAttribute('aria-pressed',String(timeRun));b.setAttribute('aria-label',timeRun?'Pausar o tempo':'Pôr o tempo a correr');
-  $('tval').textContent='t = '+fmt(tState.t,tState.t<10?2:1)+' s';$('tspeed').textContent=tSpeed===1?'1×':'¼×'}
+function tCtl(){return`<div><div class="tag" style="margin-bottom:6px">Simulação no tempo</div><p class="small" style="margin:0 0 8px">Põe o relógio a correr para ver os condensadores a carregar e a descarregar. O circuito todo acompanha.</p>
+  <div class="tbox"><button class="ic" data-t="play"></button><button class="ic" data-t="reset" aria-label="Recomeçar do zero (condensadores vazios)" title="Recomeçar do zero (condensadores vazios)"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg></button>
+  <span data-t="val" class="small" style="min-width:74px;font-variant-numeric:tabular-nums"></span><button class="tsp" data-t="speed" aria-label="Velocidade do tempo" title="Velocidade: normal ou câmara lenta"></button></div></div>`}
+function tUI(){for(const b of document.querySelectorAll('[data-t=play]')){b.innerHTML=timeRun?IC_PAUSE:IC_PLAY;b.setAttribute('aria-pressed',String(timeRun));const l=timeRun?'Pausar o tempo':'Pôr o tempo a correr';b.setAttribute('aria-label',l);b.title=l}
+  for(const e of document.querySelectorAll('[data-t=val]'))e.textContent='t = '+fmt(tState.t,tState.t<10?2:1)+' s';for(const e of document.querySelectorAll('[data-t=speed]'))e.textContent=tSpeed===1?'1×':'¼×'}
 function tClear(){timeRun=false;tState={t:0,vc:{},st:null};tAcc=0;tUI()}
 function tTick(dtReal){tAcc+=Math.min(dtReal,.1)*tSpeed;let r=null,n=0;
   while(tAcc>=DT&&n<16){r=simular(circ,{dt:DT,vc:tState.vc,st:tState.st});for(const c of circ.componentes)if(c.tipo==='condensador'&&r.comp[c.id])tState.vc[c.id]=r.comp[c.id].carga;
@@ -660,10 +663,11 @@ function tTick(dtReal){tAcc+=Math.min(dtReal,.1)*tSpeed;let r=null,n=0;
 function tLive(now){if(now-tUiAt<.2)return;tUiAt=now;TS=testState();tUI();
   for(const t of circ.pistas){const s=traceLbl[t.id];if(s)drawLabel(s,sim.tsolta[t.id]?'solta':fmtV(sim.tv[t.id]),sim.tsolta[t.id]?'rgba(140,147,153,.95)':'rgba(245,196,0,.95)',sim.tsolta[t.id]?'#fff':'#15191b')}
   for(const el of document.querySelectorAll('[data-lv]')){const [k,id]=el.dataset.lv.split(':');el.textContent=lval(k,id)}
-  if(mode==='aprender'){const P=document.querySelector('#insp > p');if(P)P.innerHTML=lfill(STEPS[lstep].h)}const a=document.activeElement;if(mode!=='aprender'&&sel&&!(a&&a.closest&&a.closest('#insp')))renderPanel();renderDiag()}
-$('tplay').addEventListener('click',()=>{timeRun=!timeRun;tLast=clock.getElapsedTime();tUI();if(!timeRun)renderAll()});
-$('treset').addEventListener('click',()=>{const was=timeRun;tClear();changed();if(was){timeRun=true;tUI()}});
-$('tspeed').addEventListener('click',()=>{tSpeed=tSpeed===1?.25:1;tUI()});
+  if(mode==='aprender'){const P=document.querySelector('#insp > p');if(P)P.innerHTML=lfill(STEPS[lstep].h)}const ro=$('rdo'),sc=sel&&sel.k==='c'&&byId(sel.id);if(mode!=='aprender'&&ro&&sc&&sim.comp[sc.id])ro.innerHTML=readout(sc);renderDiag()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const k=b.dataset.t;
+  if(k==='play'){timeRun=!timeRun;tLast=clock.getElapsedTime();tUI();if(!timeRun)renderAll()}
+  else if(k==='reset'){const was=timeRun;tClear();changed();if(was){timeRun=true;tUI()}}
+  else if(k==='speed'){tSpeed=tSpeed===1?.25:1;tUI()}});
 /* ---------- topo ---------- */
 /* ---------- guardar num ficheiro .json (File System Access, Chrome/Edge) ---------- */
 let fh=null,fhName='',lastSaved='',gen=0,recusou=false;const FS=typeof window.showSaveFilePicker==='function';

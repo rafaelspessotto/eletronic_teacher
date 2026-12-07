@@ -16,7 +16,7 @@ Fonte DC, resistência, LED, díodo, condensador eletrolítico e cerâmico, inte
 
 ## Simulação no tempo
 
-O botão ▶ no canto da placa põe o tempo a correr: os condensadores carregam e descarregam e os circuitos com transístores podem oscilar (o exemplo [`exemplos/pisca-pisca.json`](exemplos/pisca-pisca.json) pisca sozinho). O botão ao lado recomeça do zero, com os condensadores vazios, e há câmara lenta (¼×).
+Ao clicar num condensador, o painel dele mostra o relógio da simulação: o botão ▶ põe o tempo a correr: os condensadores carregam e descarregam e os circuitos com transístores podem oscilar (o exemplo [`exemplos/pisca-pisca.json`](exemplos/pisca-pisca.json) pisca sozinho). O botão ao lado recomeça do zero, com os condensadores vazios, e há câmara lenta (¼×).
 
 ## Formato do circuito (JSON)
 
