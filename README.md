@@ -12,9 +12,11 @@ Abre o `index.html` no Chrome ou no Edge. Não precisa de instalação, mas prec
 
 ## Componentes
 
-Fonte DC, resistência, LED, díodo, condensador eletrolítico e cerâmico, interruptor, botão de pressão, fusível, lâmpada, fio, potenciómetro e transístor NPN (estes dois com três pernas). O potenciómetro roda-se com um deslizador no painel e a placa atualiza enquanto se arrasta; há um exemplo em [`exemplos/potenciometro-led.json`](exemplos/potenciometro-led.json).
+Fonte DC, resistência, LED, díodo, condensador eletrolítico e cerâmico, interruptor, botão de pressão, fusível, lâmpada, fio, microfone, altifalante, potenciómetro e transístor NPN (estes dois com três pernas). O potenciómetro roda-se com um deslizador no painel e a placa atualiza enquanto se arrasta; há um exemplo em [`exemplos/potenciometro-led.json`](exemplos/potenciometro-led.json).
 
 ## Simulação no tempo
+
+O microfone produz um sinal pequeno (em câmara lenta, para se ver a tensão a mexer) e pode usar o microfone do computador. O altifalante toca no computador: um estalo quando a corrente salta, e um tom quando o sinal de um microfone chega até ele. O exemplo [`exemplos/microfone-amplificador.json`](exemplos/microfone-amplificador.json) amplifica o microfone com um transístor.
 
 Ao clicar num condensador, o painel dele mostra o relógio da simulação: o botão ▶ põe o tempo a correr: os condensadores carregam e descarregam e os circuitos com transístores podem oscilar (o exemplo [`exemplos/pisca-pisca.json`](exemplos/pisca-pisca.json) pisca sozinho). O botão ao lado recomeça do zero, com os condensadores vazios, e há câmara lenta (¼×).
 

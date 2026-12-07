@@ -11,11 +11,12 @@ const byId=id=>circ.componentes.find(c=>c.id===id);
 const T=id=>circ.testes[id]||{chega:'',passa:'',nota:''},Tw=id=>circ.testes[id]||(circ.testes[id]={chega:'',passa:'',nota:''});
 function edit(fn){snap();fn();changed()}
 let timeRun=false,tState={t:0,vc:{},st:null},tSpeed=1,tAcc=0,tLast=0,tUiAt=0,traceLbl={};const DT=.005;
-function changed(){sincronizar(circ);for(const c of circ.componentes)if(c.tipo!=='fio'&&npins(c)===2)cortarPista(c);sincronizar(circ);if(sel&&!(sel.k==='c'?byId(sel.id):circ.pistas.some(p=>p.id===sel.id)))sel=null;const so=()=>tState.t>0?{dt:DT,vc:tState.vc,st:tState.st}:{};sim=simular(circ,so());for(let k=0;k<8;k++){const q=circ.componentes.filter(c=>sim.comp[c.id]&&sim.comp[c.id].queima);if(!q.length)break;q.forEach(c=>{c.queimado=true});sim=simular(circ,so())}TS=testState();save();build();renderAll()}
+let AC=null,master=null,osc=null,og=null,soundOn=true,spkS={},micLvl={},micErr='',micAn=null,micBuf=null;
+function changed(){sincronizar(circ);for(const c of circ.componentes)if(c.tipo!=='fio'&&npins(c)===2)cortarPista(c);sincronizar(circ);if(sel&&!(sel.k==='c'?byId(sel.id):circ.pistas.some(p=>p.id===sel.id)))sel=null;const so=()=>tState.t>0?{dt:DT,vc:tState.vc,st:tState.st,t:tState.t,mic:micLvl}:{};sim=simular(circ,so());for(let k=0;k<8;k++){const q=circ.componentes.filter(c=>sim.comp[c.id]&&sim.comp[c.id].queima);if(!q.length)break;q.forEach(c=>{c.queimado=true});sim=simular(circ,so())}TS=testState();save();build();renderAll()}
 function doUndo(){if(mode==='aprender'||!undo.length)return;circ=normalizar(JSON.parse(undo.pop())).circ;changed()}
 
 /* ---------- lógica de teste ---------- */
-const FALHA={pot:'potenciómetro gasto (a pista interna perdeu contacto) ou com o cursor a fazer mau contacto',npn:'transístor queimado ou em curto, ou a base não recebe corrente',fonte:'fonte descarregada, desligada ou mal encaixada',resistencia:'resistência aberta (queimada) ou solda fria',led:'LED queimado ou montado ao contrário',
+const FALHA={microfone:'microfone desligado, ao contrário ou com a cápsula estragada',altifalante:'bobina do altifalante partida (mede OL em Ω)',pot:'potenciómetro gasto (a pista interna perdeu contacto) ou com o cursor a fazer mau contacto',npn:'transístor queimado ou em curto, ou a base não recebe corrente',fonte:'fonte descarregada, desligada ou mal encaixada',resistencia:'resistência aberta (queimada) ou solda fria',led:'LED queimado ou montado ao contrário',
   diodo:'díodo aberto ou montado ao contrário',condensador:'nada: em corrente contínua o condensador não deixa passar corrente',interruptor:'contacto gasto ou interruptor partido',
   botao:'contacto do botão gasto',fusivel:'fusível queimado. Troca-o, mas procura também o que o queimou',lampada:'filamento partido',fio:'fio partido ou mal soldado'};
 function inOut(c){const r=sim.comp[c.id];if(c.tipo==='fonte')return[r.nets[1],r.nets[0]];return r.va>=r.vb-1e-9?[r.nets[0],r.nets[1]]:[r.nets[1],r.nets[0]]}
@@ -73,7 +74,7 @@ const MAXD=5000;
 const dots=new THREE.InstancedMesh(new THREE.SphereGeometry(.055,10,8),new THREE.MeshBasicMaterial({color:0xffd21a}),MAXD);dots.count=0;dots.frustumCulled=false;
 const dotsS=new THREE.InstancedMesh(new THREE.SphereGeometry(.05,10,8),new THREE.MeshBasicMaterial({color:0xffe680,transparent:true,opacity:.6}),MAXD);dotsS.count=0;dotsS.frustumCulled=false;
 let flow=[],pick=[],comp3d={},trace3d={};
-const H={pot:.95,npn:.5,fonte:1.0,resistencia:.55,led:.62,diodo:.42,condensador:.9,interruptor:.6,botao:.5,fusivel:.35,lampada:.5,fio:.7};
+const H={microfone:.55,altifalante:.45,pot:.95,npn:.5,fonte:1.0,resistencia:.55,led:.62,diodo:.42,condensador:.9,interruptor:.6,botao:.5,fusivel:.35,lampada:.5,fio:.7};
 function wpt(c,lx,y){const a=(c.rot||0)*Math.PI/180;return V3(c.x+lx*Math.cos(a),c.y+lx*Math.sin(a),y)}
 const smokeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,30);
   gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
@@ -98,11 +99,12 @@ function perigo(c,r){if(!r)return null;
   if(c.queimado)return{txt:'queimado!',fumo:1,cor:0x3f3f3f};
   if(c.tipo==='fonte'&&r.i>3)return{txt:'curto-circuito!',fumo:.8,cor:0x6a6a6a};
   if(c.tipo==='resistencia'&&r.p>c.potencia)return{txt:'a aquecer!',fumo:Math.min(1,.4+r.p/c.potencia/6),cor:0x9a9a9a};
+  if(c.tipo==='altifalante'&&r.p>c.potencia)return{txt:'a aquecer!',fumo:Math.min(1,.4+r.p/c.potencia/6),cor:0x9a9a9a};
   if(c.tipo==='pot'&&r.p>c.potencia)return{txt:'a aquecer!',fumo:Math.min(1,.4+r.p/c.potencia/6),cor:0x9a9a9a};
   if(c.tipo==='npn'&&r.i>.1)return{txt:'vai queimar!',fumo:Math.min(1,.4+r.i/.3),cor:0x8a8a8a};
   if(c.tipo==='led'&&r.i>.02)return{txt:'vai queimar!',fumo:Math.min(1,.4+r.i/.1),cor:0x8a8a8a};
   return null}
-function tagText(c){switch(c.tipo){case'fonte':return`${c.id} · ${fmt(c.tensao)} V`;case'resistencia':return`${c.id} · ${fmtOhm(c.valor)}`;case'pot':return`${c.id} · ${fmtOhm(c.valor)} · ${Math.round(c.posicao)}%`;case'condensador':return`${c.id} · ${fmtF(c.capacitancia)}`;
+function tagText(c){switch(c.tipo){case'fonte':return`${c.id} · ${fmt(c.tensao)} V`;case'resistencia':return`${c.id} · ${fmtOhm(c.valor)}`;case'pot':return`${c.id} · ${fmtOhm(c.valor)} · ${Math.round(c.posicao)}%`;case'altifalante':return`${c.id} · ${fmt(c.impedancia)} Ω`;case'condensador':return`${c.id} · ${fmtF(c.capacitancia)}`;
   case'fusivel':return sim&&sim.comp[c.id]&&sim.comp[c.id].blown?`${c.id} · queimado!`:`${c.id} · ${fmtI(c.corrente)}`;default:return c.id}}
 function silk(t){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#f2f2ea';g.font='800 64px Archivo, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,32,36);
   const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(.46,.46),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.renderOrder=1;return m}
@@ -141,6 +143,12 @@ function makeComp(c,r){const g=new THREE.Group(),h=TYPES[c.tipo].half;g.position
     if(!c.queimado)add(new THREE.CylinderGeometry(.02,.02,.9,6),M(0x777777),0,.35,0,0,0,Math.PI/2);break}
   case'lampada':{add(new THREE.CylinderGeometry(.22,.26,.3,16),M(0xbbbbbb,{metalness:.8}),0,.15,0);const mat=new THREE.MeshStandardMaterial({color:0xfff3d0,transparent:true,opacity:.55,roughness:.05,emissive:0xffc860,emissiveIntensity:0});
     add(new THREE.SphereGeometry(.38,24,16),mat,0,.62,0);const L=new THREE.PointLight(0xffc860,0,5);L.position.y=.8;g.add(L);lit={mat,L,lamp:true};axial(.6);break}
+  case'microfone':{add(new THREE.CylinderGeometry(.34,.34,.42,28),M(0xc4c9cc,{metalness:.85,roughness:.3}),0,.33,0);add(new THREE.CylinderGeometry(.3,.3,.02,28),M(0x1a1a1a,{roughness:.95}),0,.55,0);
+    add(new THREE.CylinderGeometry(.06,.06,.01,12),M(0x444444),0,.565,0);const lm=M(0xbbbbbb,{metalness:.8});[-h,h].forEach(x=>{const top=V3(x*.3,0,.14),bot=V3(x,0,.02),d=top.distanceTo(bot),m=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,d,6),lm);m.position.copy(top).lerp(bot,.5);m.lookAt(top);m.rotateX(Math.PI/2);g.add(m)});break}
+  case'altifalante':{add(new THREE.CylinderGeometry(.68,.62,.14,36),M(0x2a2d30,{metalness:.5,roughness:.5}),0,.12,0);add(new THREE.TorusGeometry(.6,.04,8,36),M(0x1a1a1a,{roughness:.9}),0,.22,0,Math.PI/2);
+    const cone=new THREE.Group();cone.position.y=.2;g.add(cone);const cm=new THREE.Mesh(new THREE.CylinderGeometry(.56,.16,.14,36,1,true),M(0x3a3f44,{roughness:.85,side:THREE.DoubleSide}));cm.position.y=-.05;cone.add(cm);
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(.17,20,10,0,Math.PI*2,0,Math.PI/2),M(0x1c1f22,{roughness:.5}));cap.position.y=-.12;cone.add(cap);spk3d[c.id]=cone;
+    const lm=M(0xbbbbbb,{metalness:.8});[-h,h].forEach(x=>add(new THREE.CylinderGeometry(.03,.03,.1,6),lm,x,.05,0));break}
   case'pot':{const bm=M(c.queimado?0x2a2a2a:0x1f4e9e,{roughness:.45});add(new THREE.BoxGeometry(1.15,.36,.8),bm,0,.24,0);
     add(new THREE.CylinderGeometry(.17,.17,.22,20),M(0xc9ced1,{metalness:.9,roughness:.3}),0,.53,0);
     const ang=(c.posicao/100-.5)*1.5*Math.PI,kn=new THREE.Group();kn.position.set(0,.74,0);kn.rotation.y=-ang;g.add(kn);
@@ -156,11 +164,12 @@ function makeComp(c,r){const g=new THREE.Group(),h=TYPES[c.tipo].half;g.position
   board.add(g);pinIdx(c).forEach(i=>{const p=pinPos(c,i);pad(p[0],p[1])});
   /* serigrafia branca impressa na placa: + e − alinhados, cada um em frente à sua perna */
   if(c.tipo==='npn'||c.tipo==='pot'){const a=(c.rot||0)*Math.PI/180,px=-Math.sin(a),pz=Math.cos(a);(c.tipo==='pot'?['A','W','B']:['E','B','C']).forEach((t,i)=>{const q=pinPos(c,i),m=silk(t);m.position.set(q[0]+px*.34,.007,q[1]+pz*.34);board.add(m)})}
-  if(['led','diodo','fonte'].includes(c.tipo)||(c.tipo==='condensador'&&c.variante==='eletrolitico')){
+  if(['led','diodo','fonte','microfone','altifalante'].includes(c.tipo)||(c.tipo==='condensador'&&c.variante==='eletrolitico')){
     const a=(c.rot||0)*Math.PI/180,px=-Math.sin(a),pz=Math.cos(a),off=c.tipo==='fonte'?.75:.34;
     [['+',-h],['−',h]].forEach(([t,lx])=>{const q=wpt(c,lx,0),m=silk(t);m.position.set(q.x+px*off,.007,q.z+pz*off);board.add(m)})}
   return{g,halo,lit}}
-function build(){clearBoard();pick=[];comp3d={};trace3d={};traceLbl={};
+let spk3d={};
+function build(){clearBoard();pick=[];comp3d={};trace3d={};traceLbl={};spk3d={};
   pcb.scale.set(circ.placa.largura,1,circ.placa.altura);
   for(const c of circ.componentes){const o=makeComp(c,sim.comp[c.id]);comp3d[c.id]=o;pick.push(o.g)}
   for(const t of circ.pistas){const sel_=sel&&sel.k==='p'&&sel.id===t.id;const hlp=mode==='aprender'&&LHL.p.has(t.id);const mat=M(sel_?0xffe08a:hlp?0xffc21a:0xc98a3c,{metalness:.6,roughness:.35});trace3d[t.id]=mat;let best=null,bl=-1;
@@ -294,12 +303,14 @@ const SYM={
  botao:'<path d="M2 26h21.5M52.5 26H74M21 18h34M38 18V8M31 8h14"/><circle cx="26" cy="26" r="2.5"/><circle cx="50" cy="26" r="2.5"/>',
  fusivel:'<rect x="18" y="12" width="40" height="14" rx="2"/><path d="M2 19h72"/>',
  lampada:'<path d="M2 19h24M50 19h24M29.5 10.5l17 17M46.5 10.5l-17 17"/><circle cx="38" cy="19" r="12"/>',
+ microfone:'<path d="M2 19h20M54 19h20M27 7v24"/><circle cx="38" cy="19" r="11"/>',
+ altifalante:'<path d="M2 19h26M2 19M28 13h8v12h-8zM36 13l10-10v32l-10-10"/><path d="M52 12q5 7 0 14M57 8q8 11 0 22"/>',
  pot:'<path d="M2 19h14l3.7-8 7.4 16 7.4-16 7.4 16 7.3-16 7.4 16 3.4-8H74M38 0v7"/><path class="fill" d="M38 11l-4.5-6h9z"/>',
  npn:'<circle cx="44" cy="19" r="16"/><path d="M2 19h30M32 9v20M32 14l14-8V1M32 24l14 8v5"/><path class="fill" d="M46 32l-7-.5 3.5-5z"/>',
  fio:'<path d="M6 19Q38 -2 70 19"/><circle class="fill" cx="6" cy="19" r="3"/><circle class="fill" cx="70" cy="19" r="3"/>'};
 const PIL=[{k:'fonte',tipo:'fonte',label:'Fonte DC'},{k:'resistencia',tipo:'resistencia',label:'Resistência'},{k:'led',tipo:'led',label:'LED'},{k:'diodo',tipo:'diodo',label:'Díodo'},
  {k:'cond_e',tipo:'condensador',props:{variante:'eletrolitico'},label:'Condensador eletrolítico'},{k:'cond_c',tipo:'condensador',props:{variante:'ceramico',capacitancia:100e-9,tensao_max:50},label:'Condensador cerâmico'},
- {k:'interruptor',tipo:'interruptor',label:'Interruptor'},{k:'botao',tipo:'botao',label:'Botão de pressão'},{k:'fusivel',tipo:'fusivel',label:'Fusível'},{k:'lampada',tipo:'lampada',label:'Lâmpada'},{k:'pot',tipo:'pot',label:'Potenciómetro'},{k:'npn',tipo:'npn',label:'Transístor NPN'},{k:'fio',tipo:'fio',label:'Fio / jumper'}];
+ {k:'interruptor',tipo:'interruptor',label:'Interruptor'},{k:'botao',tipo:'botao',label:'Botão de pressão'},{k:'fusivel',tipo:'fusivel',label:'Fusível'},{k:'lampada',tipo:'lampada',label:'Lâmpada'},{k:'pot',tipo:'pot',label:'Potenciómetro'},{k:'microfone',tipo:'microfone',label:'Microfone'},{k:'altifalante',tipo:'altifalante',label:'Altifalante'},{k:'npn',tipo:'npn',label:'Transístor NPN'},{k:'fio',tipo:'fio',label:'Fio / jumper'}];
 const PI=Object.fromEntries(PIL.map(p=>[p.k,p]));
 $('pgrid').innerHTML=PIL.map(p=>`<button class="pi" data-k="${p.k}" title="Arrasta para a placa"><svg viewBox="0 0 76 38" aria-hidden="true">${SYM[p.k]}</svg>${esc(p.label)}</button>`).join('');
 function ghostFor(k){const h=TYPES[PI[k].tipo].half;ghost.scale.set((2*h+.2)/1.4,1,1)}
@@ -383,6 +394,11 @@ function fieldsFor(c){const f=[];const sel_=(k,opts,lab)=>f.push(`<label class="
   case'interruptor':f.push(`<div class="swrow"><button class="sw" role="switch" aria-checked="${!!c.ligado}" aria-label="Interruptor ${esc(c.id)}" data-act="toggle" data-k="ligado"><span class="sw-k"></span></button></div>`);break;
   case'botao':f.push(`<div class="swrow"><button class="sw" role="switch" aria-checked="${!!c.premido}" aria-label="Botão ${esc(c.id)} carregado" data-act="toggle" data-k="premido"><span class="sw-k"></span></button></div>`);break;
   case'fusivel':sel_('corrente',[[.05,'50 mA'],[.1,'100 mA'],[.25,'250 mA'],[.5,'500 mA'],[1,'1 A'],[2,'2 A']],'Corrente máxima');break;
+  case'microfone':f.push(`<label class="f">Volume do som que chega: <b data-pv>${Math.round(c.nivel)}%</b><input type="range" min="0" max="100" step="1" value="${c.nivel}" data-r="nivel" ${c.real?'disabled':''} aria-label="Volume do som no ${esc(c.id)}"></label>`);
+    sel_('tom',[['grave','Grave (uns 200 Hz, voz grossa)'],['medio','Médio (440 Hz, um apito)'],['agudo','Agudo (1000 Hz, um assobio)']],'Tom do som (o que se ouve no altifalante)');
+    f.push(`<div class="swrow"><button class="sw" role="switch" aria-checked="${!!c.real}" aria-label="Usar o microfone do computador" data-act="micreal"><span class="sw-k"></span></button><span>Usar o microfone do computador (fala ou assobia para ele)</span></div>${micErr?`<p class="warn">${esc(micErr)}</p>`:''}`);break;
+  case'altifalante':sel_('impedancia',[[4,'4 Ω'],[8,'8 Ω (o mais comum)'],[16,'16 Ω'],[32,'32 Ω (auscultadores)']],'Impedância (a “resistência” da bobina)');sel_('potencia',[[.1,'0,1 W (miniatura)'],[.25,'0,25 W'],[.5,'0,5 W'],[1,'1 W'],[3,'3 W']],'Potência que aguenta');
+    f.push(`<div class="swrow"><button class="sw" role="switch" aria-checked="${soundOn}" aria-label="Som do altifalante no computador" data-act="som"><span class="sw-k"></span></button><span>Ouvir no computador (com o relógio a correr)</span></div>`);break;
   case'pot':f.push(`<label class="f">Posição do cursor: <b data-pv>${Math.round(c.posicao)}%</b><input type="range" min="0" max="100" step="1" value="${c.posicao}" data-r="posicao" aria-label="Posição do cursor do ${esc(c.id)}">
       <span class="small" style="display:flex;justify-content:space-between"><span>todo para o lado A</span><span>todo para o lado B</span></span></label>`);
     chips('posicao',[[0,'0%'],[25,'25%'],[50,'50%'],[75,'75%'],[100,'100%']]);
@@ -392,12 +408,14 @@ function fieldsFor(c){const f=[];const sel_=(k,opts,lab)=>f.push(`<label class="
   case'lampada':inp('tensao','Tensão nominal (V)',c.tensao);inp('potencia','Potência (W)',c.potencia);break}
   return f.join('')}
 function readout(c){const r=sim.comp[c.id],cells=[];
-  if(c.tipo==='pot'){const vv=k=>r.solto[k]?'solta':fmtV(k?r.vb:r.va);cells.push(['Ponta A',vv(0)],['Cursor (W)',fmtV(r.vw)],['Ponta B',vv(1)],['A → W',fmtOhm(r.ra)],['W → B',fmtOhm(r.rb)],['Corrente A→W',fmtI(r.ia)],['Corrente W→B',fmtI(r.ib)],['Potência',fmt(r.p,3)+' W'])}
+  if(c.tipo==='microfone')cells.push(['Sinal agora',fmt((r.sinal||0)*1000,1)+' mV'],['Corrente',fmtI(r.i)],['Volume',Math.round(micLvl[c.id]!==undefined?micLvl[c.id]:c.nivel)+'%']);
+  else if(c.tipo==='altifalante'){const a=spkS[c.id];cells.push(['Corrente agora',fmtI(r.i)],['Variação (som)',fmtI(a?Math.sqrt(a.ac2)*1.41:0)],['Potência',r.p<.1?fmt(r.p*1000,2)+' mW':fmt(r.p,2)+' W'])}
+  else if(c.tipo==='pot'){const vv=k=>r.solto[k]?'solta':fmtV(k?r.vb:r.va);cells.push(['Ponta A',vv(0)],['Cursor (W)',fmtV(r.vw)],['Ponta B',vv(1)],['A → W',fmtOhm(r.ra)],['W → B',fmtOhm(r.rb)],['Corrente A→W',fmtI(r.ia)],['Corrente W→B',fmtI(r.ib)],['Potência',fmt(r.p,3)+' W'])}
   else if(c.tipo==='npn')cells.push(['Estado',r.modo],['Base → emissor',fmtV(r.v[1]-r.v[0])],['Corrente na base',fmtI(r.ib)],['Coletor → emissor',fmtV(r.v[2]-r.v[0])],['Corrente no coletor',fmtI(r.i)]);
   else if(c.tipo==='fonte')cells.push(['Tensão',fmtV(c.tensao)],['Corrente que dá',fmtI(r.i)],['Potência',fmt(r.p,2)+' W']);
   else{const ip=inPin(c),vv=k=>r.solto[k]?'solta':fmtV(k?r.vb:r.va);cells.push(['Entrada',vv(ip)],['Saída',vv(1-ip)],['Corrente',fmtI(r.i)]);if(c.tipo==='resistencia'||c.tipo==='lampada')cells.push(['Potência',fmt(r.p,3)+' W']);if(c.tipo==='condensador')cells.push(['Carregado com',fmtV(Math.abs(r.carga))])}
   return`<div class="exp">${cells.map(([a,b])=>`<div>${a}<strong>${esc(b)}</strong></div>`).join('')}</div>`}
-const tx=(s,c)=>s.replace(/\{V\}/g,c.tipo==='fonte'?fmt(c.tensao):'').replace(/\{VF\}/g,fmt(vfOf(c),2));
+const tx=(s,c)=>s.replace(/\{Z\}/g,c.tipo==='altifalante'?fmt(c.impedancia):'').replace(/\{V\}/g,c.tipo==='fonte'?fmt(c.tensao):'').replace(/\{VF\}/g,fmt(vfOf(c),2));
 let lastSelKey='',renovado=null;
 function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall');FL.style.height='';$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
   $('ftitle').textContent=!sel?(mode==='testar'?'Como testar':'Como editar'):sel.k==='p'?'Pista '+sel.id:`${sel.id} · ${byId(sel.id)?TYPES[byId(sel.id).tipo].nome:''}`;
@@ -411,12 +429,12 @@ function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall');FL.s
   const c=byId(sel.id),r=sim.comp[c.id],ty=TYPES[c.tipo],t=T(c.id);
   const warns=r.warn.map(w=>`<p class="warn">${esc(w)}</p>`).join('')+(c.queimado?`${renovado===c.id?'<p class="warn" style="background:color-mix(in srgb,var(--bad) 18%,transparent)">Voltou a queimar logo a seguir: a causa ainda lá está. Corrige-a primeiro (em Editar) e depois renova outra vez.</p>':''}<button class="btn pri" data-act="renovar">Renovar componente (trocar por um novo)</button>`:'')+(r.bypass?'<button class="btn pri" data-act="cut">Pôr em série (cortar a pista entre as pernas)</button>':'');
   if(mode==='editar'){P.innerHTML=`<div><div class="tag">${esc(ty.nome)} · arrasta na placa para mover</div></div><p>${esc(tx(ty.desc,c))}</p>${fieldsFor(c)}
-    <div><div class="tag" style="margin-bottom:6px">Simulação (tensões em relação ao − da fonte)</div><div id="rdo">${readout(c)}</div></div>${c.tipo==='condensador'?tCtl():''}${warns}
+    <div><div class="tag" style="margin-bottom:6px">Simulação (tensões em relação ao − da fonte)</div><div id="rdo">${readout(c)}</div></div>${['condensador','microfone','altifalante'].includes(c.tipo)?tCtl():''}${warns}
     <div class="row"><button class="btn" data-act="rot">Rodar 90°</button><button class="btn danger" data-act="del">Apagar</button></div>`;return}
   const isF=c.tipo==='fonte';
   P.innerHTML=`<div><div class="tag">${esc(ty.nome)}</div></div><p>${esc(tx(ty.desc,c))}</p>
-    <div><div class="tag" style="margin-bottom:6px">Valores esperados (em relação ao − da fonte)</div><div id="rdo">${readout(c)}</div></div>${c.tipo==='condensador'?tCtl():''}${warns}
-    ${c.tipo==='interruptor'||c.tipo==='botao'||c.tipo==='resistencia'||c.tipo==='pot'?fieldsFor(c):''}
+    <div><div class="tag" style="margin-bottom:6px">Valores esperados (em relação ao − da fonte)</div><div id="rdo">${readout(c)}</div></div>${['condensador','microfone','altifalante'].includes(c.tipo)?tCtl():''}${warns}
+    ${c.tipo==='interruptor'||c.tipo==='botao'||c.tipo==='resistencia'||c.tipo==='pot'||c.tipo==='microfone'?fieldsFor(c):''}
     ${isF?'':`<div class="q"><span>A energia chega à entrada?</span><div class="seg" data-q="chega">${segB(t.chega)}</div></div>`}
     <div class="q ${!isF&&t.chega!=='sim'?'off':''}"><span>${isF?`A fonte tem tensão (perto de ${fmt(c.tensao)} V)?`:'A corrente passa e sai do outro lado?'}</span><div class="seg" data-q="passa">${segB(t.passa)}</div></div>
     <details open><summary>Como testar com o multímetro</summary><p>${esc(tx(ty.how,c))}</p></details>
@@ -443,6 +461,8 @@ insp.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
   if(act==='renovar'){const c=byId(sel.id);renovado=c.id;edit(()=>{delete c.queimado;delete circ.testes[c.id]});if(!byId(renovado).queimado)renovado=null;return}
   if(act==='cut'){const c=byId(sel.id);edit(()=>{cortarPista(c)});return}
   if(act==='del')return apagar();if(act==='rot')return rodar();
+  if(act==='som'){soundOn=!soundOn;if(soundOn)audio();else sndSilence();renderPanel();return}
+  if(act==='micreal'){const c=byId(sel.id);if(!c.real){micStart().then(ok=>{if(ok){micErr='';edit(()=>{c.real=true})}else renderPanel()})}else edit(()=>{c.real=false});return}
   if(act==='toggle'){const c=byId(sel.id);edit(()=>{c[b.dataset.k]=!c[b.dataset.k]});return}
   if(b.dataset.set){const c=byId(sel.id);edit(()=>{c[b.dataset.set]=parseFloat(b.dataset.v)})}});
 insp.addEventListener('change',e=>{const el=e.target;if(el.dataset.r){rSnap=false;changed();return}if(!el.dataset.f||!sel)return;const c=byId(sel.id),k=el.dataset.f;let v=el.value;
@@ -450,7 +470,7 @@ insp.addEventListener('change',e=>{const el=e.target;if(el.dataset.r){rSnap=fals
   edit(()=>{c[k]=v})});
 let rSnap=false;
 insp.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.r&&sel){const c=byId(sel.id);if(!rSnap){snap();rSnap=true}c[el.dataset.r]=+el.value;
-    sim=simular(circ,tState.t>0?{dt:DT,vc:tState.vc,st:tState.st}:{});TS=testState();save();build();const ro=$('rdo');if(ro)ro.innerHTML=readout(c);const pv=insp.querySelector('[data-pv]');if(pv)pv.textContent=Math.round(c.posicao)+'%';renderDiag();renderJSON();return}if(e.target.id==='nota'&&sel){Tw(sel.id).nota=e.target.value;save();renderJSON()}});
+    sim=simular(circ,tState.t>0?{dt:DT,vc:tState.vc,st:tState.st,t:tState.t,mic:micLvl}:{});TS=testState();save();build();const ro=$('rdo');if(ro)ro.innerHTML=readout(c);const pv=insp.querySelector('[data-pv]');if(pv)pv.textContent=Math.round(c[el.dataset.r])+'%';renderDiag();renderJSON();return}if(e.target.id==='nota'&&sel){Tw(sel.id).nota=e.target.value;save();renderJSON()}});
 const GRUPOS=[[0,'O básico'],[4,'Resistência e Lei de Ohm'],[8,'LEDs e potência'],[10,'Circuitos com ramos'],[12,'Tempo e transístores'],[15,'Ferramentas']];
 const IC_OK='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function renderList(){const L=$('list');L.classList.toggle('steps',mode==='aprender');if(mode==='aprender'){$('listT').textContent=`Passos da visita · ${lstep+1} de ${STEPS.length}`;
@@ -688,18 +708,39 @@ function tCtl(){return`<div><div class="tag" style="margin-bottom:6px">Simulaç�
   <span data-t="val" class="small" style="min-width:74px;font-variant-numeric:tabular-nums"></span><button class="tsp" data-t="speed" aria-label="Velocidade do tempo" title="Velocidade: normal ou câmara lenta"></button></div></div>`}
 function tUI(){for(const b of document.querySelectorAll('[data-t=play]')){b.innerHTML=timeRun?IC_PAUSE:IC_PLAY;b.setAttribute('aria-pressed',String(timeRun));const l=timeRun?'Pausar o tempo':'Pôr o tempo a correr';b.setAttribute('aria-label',l);b.title=l}
   for(const e of document.querySelectorAll('[data-t=val]'))e.textContent='t = '+fmt(tState.t,tState.t<10?2:1)+' s';for(const e of document.querySelectorAll('[data-t=speed]'))e.textContent=tSpeed===1?'1×':'¼×'}
-function tClear(){timeRun=false;tState={t:0,vc:{},st:null};tAcc=0;tUI()}
+function tClear(){timeRun=false;spkS={};sndSilence();tState={t:0,vc:{},st:null};tAcc=0;tUI()}
+/* ---------- som: altifalante e microfone ---------- */
+const TOM={grave:200,medio:440,agudo:1000};
+function audio(){try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.35;master.connect(AC.destination);
+  osc=AC.createOscillator();osc.type='triangle';og=AC.createGain();og.gain.value=0;osc.connect(og);og.connect(master);osc.start()}if(AC.state==='suspended')AC.resume()}catch(e){}return AC}
+function sndSilence(){if(og&&AC)og.gain.setTargetAtTime(0,AC.currentTime,.03)}
+function sndClick(a){if(!soundOn||!AC||a<.02)return;const n=Math.round(AC.sampleRate*.025),b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);
+  for(let k=0;k<n;k++)d[k]=(Math.random()*2-1)*Math.exp(-k/(n/6));const src=AC.createBufferSource(),gg=AC.createGain();gg.gain.value=Math.min(1,a);src.buffer=b;src.connect(gg);gg.connect(master);src.start()}
+function spkStep(r){for(const c of circ.componentes){if(c.tipo!=='altifalante')continue;const i=r.comp[c.id]?r.comp[c.id].i:0;let a=spkS[c.id];
+    if(!a)a=spkS[c.id]={prev:i,mean:i,ac2:0,click:0};const d=i-a.prev;if(Math.abs(d)>.002)a.click=Math.max(a.click,Math.abs(d)/.05);
+    a.mean+=(i-a.mean)*DT/.4;const dev=i-a.mean;a.ac2+=(dev*dev-a.ac2)*DT/.15;a.dev=dev;a.prev=i}}
+function spkOut(){let best=0,tom=0;for(const c of circ.componentes){if(c.tipo!=='altifalante')continue;const a=spkS[c.id];if(!a)continue;
+    const cone=spk3d[c.id];if(cone)cone.position.y=.2+Math.max(-.09,Math.min(.09,(a.dev||0)/.004*.05));
+    if(a.click){sndClick(a.click);a.click=0}best=Math.max(best,Math.sqrt(a.ac2))}
+  const mic=circ.componentes.find(c=>c.tipo==='microfone');if(mic)tom=TOM[mic.tom]||440;
+  if(!AC||!og)return;const g=soundOn&&timeRun&&tom?Math.min(.9,Math.pow(best/.003,.7)*.4):0;if(tom)osc.frequency.setTargetAtTime(tom,AC.currentTime,.02);og.gain.setTargetAtTime(g,AC.currentTime,.05)}
+async function micStart(){if(micAn)return true;try{audio();const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false}});
+    const src=AC.createMediaStreamSource(st);micAn=AC.createAnalyser();micAn.fftSize=1024;micBuf=new Float32Array(micAn.fftSize);src.connect(micAn);return true}
+  catch(e){micErr='Não consegui usar o microfone do computador ('+(e&&e.name==='NotAllowedError'?'a autorização foi recusada':'não há microfone ou o navegador não deixa')+'). Usa o deslizador de volume.';return false}}
+function micRead(){for(const c of circ.componentes){if(c.tipo!=='microfone')continue;if(c.real&&micAn){micAn.getFloatTimeDomainData(micBuf);let q=0;for(const v of micBuf)q+=v*v;
+    const lv=Math.min(100,Math.sqrt(q/micBuf.length)*600);micLvl[c.id]=(micLvl[c.id]||0)*.6+lv*.4}else delete micLvl[c.id]}}
 function tTick(dtReal){tAcc+=Math.min(dtReal,.1)*tSpeed;let r=null,n=0;
-  while(tAcc>=DT&&n<16){r=simular(circ,{dt:DT,vc:tState.vc,st:tState.st});for(const c of circ.componentes)if(c.tipo==='condensador'&&r.comp[c.id])tState.vc[c.id]=r.comp[c.id].carga;
+  micRead();
+  while(tAcc>=DT&&n<16){r=simular(circ,{dt:DT,vc:tState.vc,st:tState.st,t:tState.t,mic:micLvl});spkStep(r);for(const c of circ.componentes)if(c.tipo==='condensador'&&r.comp[c.id])tState.vc[c.id]=r.comp[c.id].carga;
     tState.st=r.st;tState.t+=DT;tAcc-=DT;n++;
     const q=circ.componentes.filter(c=>r.comp[c.id]&&r.comp[c.id].queima);if(q.length){q.forEach(c=>{c.queimado=true});build()}}
-  if(tAcc>DT*16)tAcc=0;if(!r)return;sim=r;buildFlow();styleAll()}
+  if(tAcc>DT*16)tAcc=0;if(!r)return;sim=r;buildFlow();styleAll();spkOut()}
 function tLive(now){if(now-tUiAt<.2)return;tUiAt=now;TS=testState();tUI();
   for(const t of circ.pistas){const s=traceLbl[t.id];if(s)drawLabel(s,sim.tsolta[t.id]?'solta':fmtV(sim.tv[t.id]),sim.tsolta[t.id]?'rgba(140,147,153,.95)':'rgba(245,196,0,.95)',sim.tsolta[t.id]?'#fff':'#15191b')}
   for(const el of document.querySelectorAll('[data-lv]')){const [k,id]=el.dataset.lv.split(':');el.textContent=lval(k,id)}
   if(mode==='aprender'){const P=document.querySelector('#insp > p');if(P)P.innerHTML=lfill(STEPS[lstep].h)}const ro=$('rdo'),sc=sel&&sel.k==='c'&&byId(sel.id);if(mode!=='aprender'&&ro&&sc&&sim.comp[sc.id])ro.innerHTML=readout(sc);renderDiag()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const k=b.dataset.t;
-  if(k==='play'){timeRun=!timeRun;tLast=clock.getElapsedTime();tUI();if(!timeRun)renderAll()}
+  if(k==='play'){timeRun=!timeRun;tLast=clock.getElapsedTime();if(timeRun)audio();else sndSilence();tUI();if(!timeRun)renderAll()}
   else if(k==='reset'){const was=timeRun;tClear();changed();if(was){timeRun=true;tUI()}}
   else if(k==='speed'){tSpeed=tSpeed===1?.25:1;tUI()}});
 /* ---------- topo ---------- */
