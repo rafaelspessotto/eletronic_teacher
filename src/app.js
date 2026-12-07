@@ -716,22 +716,24 @@ function rcSVG(p){const cols=[BANDAS[p.d1][1],BANDAS[p.d2][1],RC_MULT.find(m=>m[
   <text x="188" y="108" text-anchor="middle" font-size="10" fill="currentColor">×</text><text x="256" y="108" text-anchor="middle" font-size="10" fill="currentColor">±</text></svg>`}
 function rcRow(lab,items,cur,key){return`<div><div class="tag" style="margin-bottom:4px">${lab}</div><div class="rcsw">${items.map(([k,name,col,txt])=>
   `<button data-rc="${key}" data-v="${k}" title="${name} ${txt}" aria-label="${name} ${txt}" aria-pressed="${k===cur}" style="background:${hex(col)};color:${lum(col)>.55?'#15191b':'#fff'}"><span>${txt}</span></button>`).join('')}</div></div>`}
-let rcId='R1';
+let rcId='R1',rcOpen=false;
 const E12=[10,12,15,18,22,27,33,39,47,56,68,82],RVALS=[1,10,100,1000,10000,100000].flatMap(m=>E12.map(v=>v*m)).concat([1e6]);
 function rcHTML(){const c=byId(rcId)||L_('R1'),p=rcParts(c.valor),m=RC_MULT.find(x=>x[0]===p.e),r=sim.comp[c.id];
   return`<div class="rcfig" style="color:var(--mute)">${rcSVG(p)}</div>
   <label class="f">Valores que se vendem (série E12)<select id="rcsel">${RVALS.includes(c.valor)?'':`<option value="" selected>${esc(fmtOhm(c.valor))} (valor fora da lista)</option>`}${RVALS.map(v=>`<option value="${v}" ${v===c.valor?'selected':''}>${esc(fmtOhm(v))} · ${rcParts(v)?bandas(v).slice(0,3).map(b=>b[0]).join(', '):''}</option>`).join('')}</select></label>
+  <details class="rcmore" ${mode==='aprender'||rcOpen?'open':''}><summary>Escrever o valor ou escolher as cores</summary><div class="rcin">
   <label class="f">Ou escreve o valor<input id="rcval" value="${esc(fmtOhm(c.valor).replace(/\s/g,''))}" inputmode="decimal"><span class="small">Escreve por exemplo 220, 4k7, 10k ou 1M e carrega Enter</span></label>
   <p style="border-left:4px solid var(--cur);padding-left:10px"><b>${BANDAS[p.d1][0]}</b> (${p.d1}) · <b>${BANDAS[p.d2][0]}</b> (${p.d2}) · <b>${m[1]}</b> (${m[3]}) · <b>${RC_TOL[rcTol][0]}</b> (${RC_TOL[rcTol][2]})<br>
-  → ${p.d1}${p.d2} ${m[3]} = <b>${fmtOhm(c.valor)}</b> ${RC_TOL[rcTol][2]}<br><span class="small">${mode==='aprender'?`Com esta R1 passam ${fmtI(r?r.i:0)} no LED.`:`Passam ${fmtI(r?r.i:0)} por esta resistência.`}</span></p>
+  → ${p.d1}${p.d2} ${m[3]} = <b>${fmtOhm(rcValor(p))}</b> ${RC_TOL[rcTol][2]}${rcValor(p)!==c.valor?`<br><span class="small">As riscas só mostram 2 algarismos: o valor que escreveste (${fmtOhm(c.valor)}) fica arredondado a ${fmtOhm(rcValor(p))}.</span>`:''}<br><span class="small">${mode==='aprender'?`Com esta R1 passam ${fmtI(r?r.i:0)} no LED.`:`Passam ${fmtI(r?r.i:0)} por esta resistência.`}</span></p>
   ${rcRow('1.ª risca: primeiro algarismo',BANDAS.map((b,i)=>[i,b[0],b[1],String(i)]),p.d1,'d1')}
   ${rcRow('2.ª risca: segundo algarismo',BANDAS.map((b,i)=>[i,b[0],b[1],String(i)]),p.d2,'d2')}
   ${rcRow('3.ª risca: multiplicador (quantos zeros)',RC_MULT,p.e,'e')}
   ${rcRow('4.ª risca: tolerância (quanto pode variar)',RC_TOL.map((t,i)=>[i,t[0],t[1],t[2]]),rcTol,'t')}
-  <p class="small" style="font-size:14px">Lê-se a partir do lado oposto à risca dourada ou prateada (a tolerância, que costuma estar um pouco afastada das outras). Algumas resistências têm 5 riscas: três algarismos, multiplicador e tolerância.</p>`}
+  <p class="small" style="font-size:14px">Lê-se a partir do lado oposto à risca dourada ou prateada (a tolerância, que costuma estar um pouco afastada das outras). Algumas resistências têm 5 riscas: três algarismos, multiplicador e tolerância.</p></div></details>`}
 function rcSet(v){if(!(v>0)||v>1e10)return false;if(mode!=='aprender'){const c=byId(rcId);if(!c)return false;const top=$('insp').scrollTop;edit(()=>{c.valor=v});$('insp').scrollTop=top;return true}L_('R1').valor=v;sim=simular(circ);TS=testState();build();rcRender();return true}
 function rcRender(){const el=document.getElementById('rc');if(!el)return;const fb=$('insp'),top=fb.scrollTop;el.innerHTML=rcHTML();fb.scrollTop=top}
 function rcMount(){const el=document.getElementById('rc');if(!el)return;rcId=el.dataset.rcid||'R1';rcRender();
+  el.addEventListener('toggle',e=>{if(e.target.classList.contains('rcmore')&&mode!=='aprender')rcOpen=e.target.open},true);
   el.addEventListener('click',e=>{const b=e.target.closest('[data-rc]');if(!b)return;const k=b.dataset.rc,v=+b.dataset.v;
     if(k==='t'){rcTol=v;rcRender();return}const p=rcParts((byId(rcId)||L_('R1')).valor);p[k]=v;
     if(p.d1===0&&p.d2===0){p.d2=1}rcSet(rcValor(p))});
