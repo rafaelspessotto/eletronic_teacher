@@ -371,7 +371,7 @@ function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall');FL.s
   const isF=c.tipo==='fonte';
   P.innerHTML=`<div><div class="tag">${esc(ty.nome)}</div></div><p>${esc(tx(ty.desc,c))}</p>
     <div><div class="tag" style="margin-bottom:6px">Valores esperados (em relação ao − da fonte)</div>${readout(c)}</div>${warns}
-    ${c.tipo==='interruptor'||c.tipo==='botao'?fieldsFor(c):''}
+    ${c.tipo==='interruptor'||c.tipo==='botao'||c.tipo==='resistencia'?fieldsFor(c):''}
     ${isF?'':`<div class="q"><span>A energia chega à entrada?</span><div class="seg" data-q="chega">${segB(t.chega)}</div></div>`}
     <div class="q ${!isF&&t.chega!=='sim'?'off':''}"><span>${isF?`A fonte tem tensão (perto de ${fmt(c.tensao)} V)?`:'A corrente passa e sai do outro lado?'}</span><div class="seg" data-q="passa">${segB(t.passa)}</div></div>
     <details open><summary>Como testar com o multímetro</summary><p>${esc(tx(ty.how,c))}</p></details>
