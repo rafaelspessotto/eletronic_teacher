@@ -1263,7 +1263,8 @@ function perigo(c,r){if(!r)return null;
   if(c.tipo==='npn'&&r.i>.1)return{txt:'vai queimar!',fumo:Math.min(1,.4+r.i/.3),cor:0x8a8a8a};
   if(c.tipo==='led'&&r.i>.02)return{txt:'vai queimar!',fumo:Math.min(1,.4+r.i/.1),cor:0x8a8a8a};
   return null}
-function tagText(c){switch(c.tipo){case'fonte':return`${c.id} · ${fmt(c.tensao)} V`;case'resistencia':return`${c.id} · ${fmtOhm(c.valor)}`;case'pot':return`${c.id} · ${fmtOhm(c.valor)} · ${Math.round(c.posicao)}%`;case'altifalante':return`${c.id} · ${fmt(c.impedancia)} Ω`;case'motor':return sim&&sim.comp[c.id]?`${c.id} · ${fmt(Math.abs(sim.comp[c.id].rpm||0),0)} rpm`:c.id;case'condensador':return`${c.id} · ${fmtF(c.capacitancia)}`;
+function tagText(c){const n=circ.testes&&circ.testes[c.id]&&circ.testes[c.id].nota?' ✎':'';return tagText0(c)+n}
+function tagText0(c){switch(c.tipo){case'fonte':return`${c.id} · ${fmt(c.tensao)} V`;case'resistencia':return`${c.id} · ${fmtOhm(c.valor)}`;case'pot':return`${c.id} · ${fmtOhm(c.valor)} · ${Math.round(c.posicao)}%`;case'altifalante':return`${c.id} · ${fmt(c.impedancia)} Ω`;case'motor':return sim&&sim.comp[c.id]?`${c.id} · ${fmt(Math.abs(sim.comp[c.id].rpm||0),0)} rpm`:c.id;case'condensador':return`${c.id} · ${fmtF(c.capacitancia)}`;
   case'fusivel':return sim&&sim.comp[c.id]&&sim.comp[c.id].blown?`${c.id} · queimado!`:`${c.id} · ${fmtI(c.corrente)}`;default:return c.id}}
 function silk(t){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#f2f2ea';g.font='800 64px Archivo, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,32,36);
   const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(.46,.46),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.renderOrder=1;return m}
@@ -1423,7 +1424,7 @@ function showTip(h,e){if(!h){tip.style.display='none';return}let txt;
   else if(byId(h.id).tipo==='pot'){const r=sim.comp[h.id],c=byId(h.id);txt=`${h.id} · cursor a ${Math.round(c.posicao)}% · ${fmtV(r.vw)} no cursor · A→W ${fmtOhm(r.ra)} · W→B ${fmtOhm(r.rb)}`}
   else if(byId(h.id).tipo==='npn'){const r=sim.comp[h.id];txt=`${h.id} · ${r.modo} · coletor ${fmtI(r.i)} · base ${fmtI(r.ib)}`}
   else{const c=byId(h.id),r=sim.comp[h.id];const vv=k=>r.solto[k]?'solta':fmtV(k?r.vb:r.va),ip=inPin(c);txt=c.tipo==='fonte'?`${c.id} · ${fmtV(c.tensao)} · dá ${fmtI(r.i)}`:`${c.id} · entra ${vv(ip)} · sai ${vv(1-ip)} · ${fmtI(r.i)}`}
-  tip.textContent=txt;tip.style.display='block';const rr=stage.getBoundingClientRect();
+  const nota=h.k==='c'&&circ.testes&&circ.testes[h.id]&&circ.testes[h.id].nota;tip.innerHTML=esc(txt)+(nota?`<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:#f5c400;color:#15191b;font-weight:600;white-space:pre-wrap;max-width:300px">Nota: ${esc(nota)}</div>`:'');tip.style.display='block';const rr=stage.getBoundingClientRect();
   let x=e.clientX-rr.left+14,y=e.clientY-rr.top+14;const w=tip.offsetWidth;if(x+w>rr.width-8)x=e.clientX-rr.left-w-14;tip.style.left=x+'px';tip.style.top=y+'px'}
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo();return}
@@ -1638,7 +1639,7 @@ insp.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
   if(act==='micreal'){const c=byId(sel.id);if(!c.real){micStart().then(ok=>{if(ok){micErr='';edit(()=>{c.real=true})}else renderPanel()})}else edit(()=>{c.real=false});return}
   if(act==='toggle'){const c=byId(sel.id);edit(()=>{c[b.dataset.k]=!c[b.dataset.k]});return}
   if(b.dataset.set){const c=byId(sel.id);edit(()=>{c[b.dataset.set]=parseFloat(b.dataset.v)})}});
-insp.addEventListener('change',e=>{const el=e.target;if(el.dataset.r){rSnap=false;changed();return}if(!el.dataset.f||!sel)return;const c=byId(sel.id),k=el.dataset.f;let v=el.value;
+insp.addEventListener('change',e=>{const el=e.target;if(el.id==='nota'){build();return}if(el.dataset.r){rSnap=false;changed();return}if(!el.dataset.f||!sel)return;const c=byId(sel.id),k=el.dataset.f;let v=el.value;
   if(typeof TYPES[c.tipo].def[k]==='number'){v=(k==='valor'||k==='capacitancia')?parseNum(v):parseFloat(String(v).replace(',','.'));if(!(v>0)){el.setCustomValidity('Valor inválido');el.reportValidity();return}}
   edit(()=>{c[k]=v})});
 let rSnap=false;
