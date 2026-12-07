@@ -24,7 +24,7 @@ Ao clicar num condensador, o painel dele mostra o relógio da simulação: o bot
 
 O circuito inteiro (componentes, pistas e anotações dos testes) cabe num ficheiro JSON. O formato está descrito em [`formato-circuito.schema.json`](formato-circuito.schema.json), em JSON Schema, e há um exemplo em [`exemplos/exemplo-dois-leds.json`](exemplos/exemplo-dois-leds.json).
 
-Na página, a secção "O circuito em JSON" permite descarregar, copiar, abrir e editar o circuito. No Chrome e no Edge, o botão Guardar (ou Ctrl+S) grava diretamente num ficheiro, e a gravação repete-se sozinha sempre que se muda de modo.
+Na página, a secção "O circuito em JSON" permite descarregar, copiar, abrir e editar o circuito. No Chrome e no Edge, o botão Guardar (ou Ctrl+S) grava diretamente num ficheiro, e a gravação repete-se sozinha sempre que se muda de modo. O botão da pasta (ou Ctrl+O) abre um circuito guardado e fica ligado a esse ficheiro.
 
 ## Estrutura
 

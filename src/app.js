@@ -517,11 +517,11 @@ function renderDiag(){let m;
 const pretty=o=>JSON.stringify(o,null,2).replace(/\[\s+([-\d.e,\s]+?)\s+\]/g,(m,a)=>'['+a.replace(/\s+/g,' ').trim()+']').replace(/\{\s+("comp"[^{}]*?)\s+\}/g,(m,a)=>'{ '+a.replace(/\s+/g,' ')+' }');
 function renderJSON(){const ta=$('json');if(document.activeElement!==ta)ta.value=pretty(circ);if(document.activeElement!==$('cname'))$('cname').value=circ.nome}
 const jmsg=(t,bad)=>{$('jmsg').textContent=t;$('jmsg').style.color=bad?'var(--bad)':''};
-function carregar(txt,origem){let j;try{j=JSON.parse(txt)}catch(e){jmsg('Não consegui ler: o texto não é JSON válido ('+e.message+').',true);return}
-  const r=normalizar(j);if(!r.circ){jmsg(r.erros.join(' '),true);return}snap();circ=r.circ;sel=null;changed();
+function carregar(txt,origem){let j;try{j=JSON.parse(txt)}catch(e){jmsg('Não consegui ler: o texto não é JSON válido ('+e.message+').',true);return false}
+  const r=normalizar(j);if(!r.circ){jmsg(r.erros.join(' '),true);return false}snap();circ=r.circ;sel=null;changed();
   jmsg(r.erros.length?`${origem} carregado, com avisos: ${r.erros.join(' ')}`:`${origem} carregado: ${circ.componentes.length} componentes e ${circ.pistas.length} pistas.`,r.erros.length>0)}
 $('japply').addEventListener('click',()=>carregar($('json').value,'Texto'));
-$('jfile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;trocarCircuito();const rd=new FileReader();rd.onload=()=>carregar(String(rd.result),'Ficheiro');rd.readAsText(f);e.target.value=''});
+$('jfile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(mode==='aprender')setMode('editar');trocarCircuito();const rd=new FileReader();rd.onload=()=>{if(carregar(String(rd.result),'Ficheiro')===false)mostrarErroJSON()};rd.readAsText(f);e.target.value=''});
 $('jcopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(pretty(circ));jmsg('Copiado.')}catch(e){$('json').select();jmsg('Não deu para copiar sozinho: o texto ficou selecionado, carrega Ctrl+C.')}});
 $('jdown').addEventListener('click',()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pretty(circ)],{type:'application/json'}));
   a.download=(circ.nome||'circuito').replace(/[^\wÀ-ÿ -]/g,'').trim().replace(/\s+/g,'-')+'.json';document.body.appendChild(a);a.click();a.remove();jmsg('Descarregado para a pasta de transferências.')}catch(e){jmsg('Este sítio não deixa descarregar. Usa Copiar.',true)}});
@@ -786,9 +786,14 @@ function trocarCircuito(){guardarFicheiro(false);gen++;fh=null;fhName='';lastSav
 kvGet('ficheiro').then(h=>{if(h&&!fh){fh=h;fhName=h.name;saveUI()}});
 $('guardar').addEventListener('click',()=>{recusou=false;guardarFicheiro(true)});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();recusou=false;guardarFicheiro(true)}});
-if(typeof window.showOpenFilePicker==='function')$('jfile').closest('label').addEventListener('click',async e=>{e.preventDefault();
-  try{const [h]=await window.showOpenFilePicker({types:[{description:'Circuito (JSON)',accept:{'application/json':['.json']}}]});const txt=await (await h.getFile()).text();
-    trocarCircuito();carregar(txt,'Ficheiro');gen++;fh=h;fhName=h.name;kvSet('ficheiro',h);saveUI()}catch(err){}});
+/* abrir um circuito guardado: com o Chrome/Edge fica ligado ao ficheiro (Ctrl+S e as gravações automáticas vão para ele) */
+function mostrarErroJSON(){tabs_[mode]='json';palHidden=false;renderToolbar()}
+async function abrirCircuito(){if(typeof window.showOpenFilePicker!=='function'){$('jfile').click();return}
+  try{const [h]=await window.showOpenFilePicker({startIn:'desktop',types:[{description:'Circuito (JSON)',accept:{'application/json':['.json']}}]});const txt=await (await h.getFile()).text();
+    if(mode==='aprender')setMode('editar');trocarCircuito();if(carregar(txt,'Ficheiro')===false){mostrarErroJSON();return}gen++;fh=h;fhName=h.name;kvSet('ficheiro',h);saveUI()}catch(err){if(err&&err.name!=='AbortError'){jmsg('Não consegui abrir o ficheiro ('+err.message+').',true);mostrarErroJSON()}}}
+$('jfile').closest('label').addEventListener('click',e=>{if(typeof window.showOpenFilePicker==='function'){e.preventDefault();abrirCircuito()}});
+$('abrir').addEventListener('click',abrirCircuito);
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='o'){e.preventDefault();abrirCircuito()}});
 saveUI();
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 $('undo').addEventListener('click',doUndo);
