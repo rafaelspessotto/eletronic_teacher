@@ -22,6 +22,9 @@ button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-vis
 .btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600}
 .btn:hover{border-color:var(--ink)}.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}.btn.danger{color:var(--bad)}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.rcsw{display:flex;flex-wrap:wrap;gap:4px}
+.rcsw button{min-width:38px;height:32px;padding:0 6px;border-radius:7px;border:1px solid #0003;font:700 12px Archivo,sans-serif}
+.rcsw button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
 .swrow{display:flex;align-items:center;gap:12px;font-weight:600;cursor:pointer}
 .sw{position:relative;flex:none;width:78px;height:38px;padding:0;border-radius:999px;border:2px solid var(--ink);background:transparent;transition:background .18s,border-color .18s}
 .sw::before{content:"OFF";position:absolute;top:50%;right:11px;transform:translateY(-50%);font:800 13px/1 Archivo,sans-serif;color:var(--ink)}

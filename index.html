@@ -22,6 +22,9 @@ button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-vis
 .btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600}
 .btn:hover{border-color:var(--ink)}.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}.btn.danger{color:var(--bad)}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.rcsw{display:flex;flex-wrap:wrap;gap:4px}
+.rcsw button{min-width:38px;height:32px;padding:0 6px;border-radius:7px;border:1px solid #0003;font:700 12px Archivo,sans-serif}
+.rcsw button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
 .swrow{display:flex;align-items:center;gap:12px;font-weight:600;cursor:pointer}
 .sw{position:relative;flex:none;width:78px;height:38px;padding:0;border-radius:999px;border:2px solid var(--ink);background:transparent;transition:background .18s,border-color .18s}
 .sw::before{content:"OFF";position:absolute;top:50%;right:11px;transform:translateY(-50%);font:800 13px/1 Archivo,sans-serif;color:var(--ink)}
@@ -847,6 +850,8 @@ const STEPS=[
   h:'O interruptor SW1 está agora <b>{SW:SW1}</b>.<br><br>Com ele desligado, a corrente pára em <b>todo</b> o circuito, porque deixa de haver caminho de volta: passam <b>{I:R1}</b>.<br><br>Mas a pista P1, antes do interruptor, continua a <b>{V:P1}</b>. A <b>tensão continua lá</b>, como a pressão num cano com a torneira fechada. As pistas depois do interruptor ficam “soltas”: não têm ligação a nada que lhes dê tensão.'},
  {t:'Resistência: ohms (Ω)',hl:{c:['R1'],p:[]},acts:[['220 Ω',setR(220)],['470 Ω',setR(470)],['1 kΩ',setR(1000)],['10 kΩ',setR(10000)]],
   h:'A <b>resistência</b> trava a corrente, como um cano mais estreito. Mede-se em <b>ohms</b> (Ω); 1 kΩ = 1000 Ω.<br><br>Mais ohms, menos corrente. A R1 tem <b>{R:R1}</b> e deixa passar <b>{I:R1}</b>.<br><br>O valor está escrito nas <b>riscas coloridas</b>: {B:R1}. Troca a resistência e vê as cores, a corrente e o brilho do LED mudarem.'},
+ {t:'As cores da resistência',custom:'rc',hl:{c:['R1'],p:[]},
+  h:'O valor de uma resistência está pintado nela, em <b>riscas coloridas</b>. Cada cor é um número (preto 0, castanho 1, vermelho 2, laranja 3, amarelo 4, verde 5, azul 6, violeta 7, cinzento 8, branco 9).<br><br>As duas primeiras riscas são os algarismos, a terceira diz quantos zeros juntar e a quarta diz a tolerância. Escreve um valor ou escolhe as cores, e vê a R1 da placa mudar.'},
  {t:'A tensão “cai” na resistência',hl:{c:['R1'],p:['P2','P3']},acts:[['220 Ω',setR(220)],['470 Ω',setR(470)],['1 kΩ',setR(1000)]],
   h:'Antes da R1, a pista P2 está a <b>{V:P2}</b>. Depois dela, a pista P3 está só a <b>{V:P3}</b>.<br><br>A resistência “ficou” com <b>{VR:R1}</b>. Chama-se <b>queda de tensão</b>, e o que sobra vai para o LED.<br><br>É por isso que, ao medir com o multímetro, a tensão vai baixando à medida que avanças no circuito, e é assim que se descobre onde está um problema.'},
  {t:'A Lei de Ohm',hl:{c:['R1'],p:['P2','P3']},acts:[['Fonte 5 V',setV(5)],['Fonte 9 V',setV(9)],['Fonte 12 V',setV(12)],['R1 = 470 Ω',setR(470)],['R1 = 1 kΩ',setR(1000)]],
@@ -873,10 +878,10 @@ function lfill(h){return h.replace(/\{(\w+):(\w+)\}/g,(m,k,id)=>{const c=L_(id),
     case'SW':return c&&c.ligado?'ligado':'desligado';case'B':return c?bandas(c.valor).map(b=>b[0]).join(', '):''}return m})}
 function renderLesson(P){const s=STEPS[lstep];
   const warns=[...LHL.c].flatMap(id=>sim.comp[id]?sim.comp[id].warn.map(w=>`<p class="warn">${esc(id)}: ${esc(w)}</p>`):[]).join('');
-  P.innerHTML=`<div class="tag">Passo ${lstep+1} de ${STEPS.length}</div><h2>${s.t}</h2><p>${lfill(s.h)}</p>${s.custom==='mm'?'<div id="mm"></div>':''}${warns}
+  P.innerHTML=`<div class="tag">Passo ${lstep+1} de ${STEPS.length}</div><h2>${s.t}</h2><p>${lfill(s.h)}</p>${s.custom==='mm'?'<div id="mm"></div>':''}${s.custom==='rc'?'<div id="rc" style="display:flex;flex-direction:column;gap:12px"></div>':''}${warns}
     ${s.acts?`<div><div class="tag" style="margin-bottom:6px">Experimenta</div><div class="chipset">${s.acts.map((a,i)=>`<button data-la="${i}">${a[0]}</button>`).join('')}</div></div>`:''}`;
   const ft=$('ffoot');ft.hidden=false;ft.innerHTML=(lstep?'<button class="btn" data-act="lprev">← Anterior</button>':'')+(lstep<STEPS.length-1?'<button class="btn pri" data-act="lnext" style="margin-left:auto">Seguinte →</button>':'');
-  FL.classList.add('wide','tall');clampFloat();if(s.custom==='mm')mmMount()}
+  FL.classList.add('wide','tall');clampFloat();if(s.custom==='mm')mmMount();if(s.custom==='rc')rcMount()}
 function lessonAct(i){const a=STEPS[lstep].acts[i][1];if(a==='editar'){trocarCircuito();const lc=circ;circ=userCirc;userCirc=null;mode='editar';snap();circ=lc;circ.nome='Circuito da aula';sel=null;setTool('sel');changed();return}
   if(a==='sair'){setMode('testar');return}a();changed()}
 function setMode(m){if(m===mode)return;guardarFicheiro(!recusou);if(mode==='aprender'&&userCirc){circ=userCirc;userCirc=null}mode=m;sel=null;setTool('sel');
@@ -956,6 +961,41 @@ function mmMount(){const el=document.getElementById('mm');if(!el)return;el.inner
   el.addEventListener('pointermove',e=>{if(!drag)return;let a=ang(e)+90;a=(a+360)%360;const i=Math.round(a/(360/MM.length))%MM.length;if(i!==mmPos)mmSet(i)});
   el.addEventListener('pointerup',()=>{drag=false});
   el.addEventListener('click',e=>{const b=e.target.closest('[data-mmstep]');if(b)mmSet(mmPos+ +b.dataset.mmstep)})}
+
+/* ---------- código de cores da resistência (modo Aprender) ---------- */
+const RC_MULT=[[-2,'prateado',0xc0c0c0,'×0,01'],[-1,'dourado',0xd4af37,'×0,1'],...BANDAS.map((b,i)=>[i,b[0],b[1],'×'+['1','10','100','1k','10k','100k','1M','10M','100M','1G'][i]])];
+const RC_TOL=[['castanho',0x7b4a12,'±1%'],['vermelho',0xd42020,'±2%'],['dourado',0xd4af37,'±5%'],['prateado',0xc0c0c0,'±10%']];
+let rcTol=2;
+const lum=n=>(0.299*(n>>16&255)+0.587*(n>>8&255)+0.114*(n&255))/255;
+const hex=n=>'#'+n.toString(16).padStart(6,'0');
+function rcParts(v){let e=Math.floor(Math.log10(v))-1,d=Math.round(v/10**e);if(d>=100){d=Math.round(d/10);e++}e=Math.max(-2,Math.min(9,e));return{d1:Math.floor(d/10),d2:d%10,e}}
+function rcValor(p){return +((p.d1*10+p.d2)*10**p.e).toPrecision(3)}
+function rcSVG(p){const cols=[BANDAS[p.d1][1],BANDAS[p.d2][1],RC_MULT.find(m=>m[0]===p.e)[2],RC_TOL[rcTol][1]],xs=[112,146,180,248];
+  return`<svg viewBox="0 0 360 110" width="100%" role="img" aria-label="Resistência com as riscas ${[BANDAS[p.d1][0],BANDAS[p.d2][0],RC_MULT.find(m=>m[0]===p.e)[1],RC_TOL[rcTol][0]].join(', ')}">
+  <path d="M6 55H74M286 55H354" stroke="#a9a9a9" stroke-width="6" stroke-linecap="round"/>
+  <path d="M74 30q0-16 22-16h22q10 0 16 8h92q6-8 16-8h22q22 0 22 16v50q0 16-22 16h-22q-10 0-16-8h-92q-6 8-16 8h-22q-22 0-22-16z" fill="#dcc79c" stroke="#b9a274" stroke-width="2"/>
+  ${cols.map((c,i)=>`<rect x="${xs[i]}" y="${i===0||i===3?15:22}" width="16" height="${i===0||i===3?80:66}" rx="2" fill="${hex(c)}" stroke="#0003"/>`).join('')}
+  <text x="120" y="108" text-anchor="middle" font-size="10" fill="currentColor">1</text><text x="154" y="108" text-anchor="middle" font-size="10" fill="currentColor">2</text>
+  <text x="188" y="108" text-anchor="middle" font-size="10" fill="currentColor">×</text><text x="256" y="108" text-anchor="middle" font-size="10" fill="currentColor">±</text></svg>`}
+function rcRow(lab,items,cur,key){return`<div><div class="tag" style="margin-bottom:4px">${lab}</div><div class="rcsw">${items.map(([k,name,col,txt])=>
+  `<button data-rc="${key}" data-v="${k}" title="${name} ${txt}" aria-label="${name} ${txt}" aria-pressed="${k===cur}" style="background:${hex(col)};color:${lum(col)>.55?'#15191b':'#fff'}"><span>${txt}</span></button>`).join('')}</div></div>`}
+function rcHTML(){const c=L_('R1'),p=rcParts(c.valor),m=RC_MULT.find(x=>x[0]===p.e),r=sim.comp.R1;
+  return`<div class="rcfig" style="color:var(--mute)">${rcSVG(p)}</div>
+  <label class="f">Valor da resistência<input id="rcval" value="${esc(fmtOhm(c.valor).replace(/\s/g,''))}" inputmode="decimal"><span class="small">Escreve por exemplo 220, 4k7, 10k ou 1M e carrega Enter</span></label>
+  <p style="border-left:4px solid var(--cur);padding-left:10px"><b>${BANDAS[p.d1][0]}</b> (${p.d1}) · <b>${BANDAS[p.d2][0]}</b> (${p.d2}) · <b>${m[1]}</b> (${m[3]}) · <b>${RC_TOL[rcTol][0]}</b> (${RC_TOL[rcTol][2]})<br>
+  → ${p.d1}${p.d2} ${m[3]} = <b>${fmtOhm(c.valor)}</b> ${RC_TOL[rcTol][2]}<br><span class="small">Com esta R1 passam ${fmtI(r?r.i:0)} no LED.</span></p>
+  ${rcRow('1.ª risca: primeiro algarismo',BANDAS.map((b,i)=>[i,b[0],b[1],String(i)]),p.d1,'d1')}
+  ${rcRow('2.ª risca: segundo algarismo',BANDAS.map((b,i)=>[i,b[0],b[1],String(i)]),p.d2,'d2')}
+  ${rcRow('3.ª risca: multiplicador (quantos zeros)',RC_MULT,p.e,'e')}
+  ${rcRow('4.ª risca: tolerância (quanto pode variar)',RC_TOL.map((t,i)=>[i,t[0],t[1],t[2]]),rcTol,'t')}
+  <p class="small" style="font-size:14px">Lê-se a partir do lado oposto à risca dourada ou prateada (a tolerância, que costuma estar um pouco afastada das outras). Algumas resistências têm 5 riscas: três algarismos, multiplicador e tolerância.</p>`}
+function rcSet(v){if(!(v>0)||v>1e10)return false;L_('R1').valor=v;sim=simular(circ);TS=testState();build();rcRender();return true}
+function rcRender(){const el=document.getElementById('rc');if(!el)return;const fb=$('insp'),top=fb.scrollTop;el.innerHTML=rcHTML();fb.scrollTop=top}
+function rcMount(){const el=document.getElementById('rc');if(!el)return;rcRender();
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-rc]');if(!b)return;const k=b.dataset.rc,v=+b.dataset.v;
+    if(k==='t'){rcTol=v;rcRender();return}const p=rcParts(L_('R1').valor);p[k]=v;
+    if(p.d1===0&&p.d2===0){p.d2=1}rcSet(rcValor(p))});
+  el.addEventListener('change',e=>{if(e.target.id!=='rcval')return;const v=parseNum(e.target.value);if(!rcSet(v)){e.target.setCustomValidity('Valor inválido');e.target.reportValidity()}})}
 
 /* ---------- topo ---------- */
 /* ---------- guardar num ficheiro .json (File System Access, Chrome/Edge) ---------- */
