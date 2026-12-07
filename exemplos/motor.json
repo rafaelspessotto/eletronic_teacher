@@ -1,0 +1,113 @@
+{
+  "formato": "rastreador-corrente",
+  "versao": 1,
+  "nome": "Motor pequeno com interruptor",
+  "componentes": [
+    {
+      "id": "V1",
+      "tipo": "fonte",
+      "x": -3,
+      "y": 0,
+      "rot": 90,
+      "tensao": 3
+    },
+    {
+      "id": "SW1",
+      "tipo": "interruptor",
+      "x": -0.5,
+      "y": -2,
+      "rot": 0,
+      "ligado": true
+    },
+    {
+      "id": "M1",
+      "tipo": "motor",
+      "x": 2,
+      "y": 0,
+      "rot": 90,
+      "nominal": 3,
+      "carga": "livre"
+    }
+  ],
+  "pistas": [
+    {
+      "id": "P1",
+      "pontos": [
+        [
+          -3,
+          -0.9
+        ],
+        [
+          -3,
+          -2
+        ],
+        [
+          -1.1,
+          -2
+        ]
+      ],
+      "inicio": {
+        "comp": "V1",
+        "pino": 0
+      },
+      "fim": {
+        "comp": "SW1",
+        "pino": 0
+      }
+    },
+    {
+      "id": "P2",
+      "pontos": [
+        [
+          0.1,
+          -2
+        ],
+        [
+          2,
+          -2
+        ],
+        [
+          2,
+          -0.6
+        ]
+      ],
+      "inicio": {
+        "comp": "SW1",
+        "pino": 1
+      },
+      "fim": {
+        "comp": "M1",
+        "pino": 0
+      }
+    },
+    {
+      "id": "P3",
+      "pontos": [
+        [
+          2,
+          0.6
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          -3,
+          2
+        ],
+        [
+          -3,
+          0.9
+        ]
+      ],
+      "inicio": {
+        "comp": "M1",
+        "pino": 1
+      },
+      "fim": {
+        "comp": "V1",
+        "pino": 1
+      }
+    }
+  ]
+}

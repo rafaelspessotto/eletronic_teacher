@@ -42,10 +42,14 @@ const TYPES={
   altifalante:{nome:'Altifalante',pref:'SPK',half:.7,pinos:['+','−'],def:{impedancia:8,potencia:.5},
     desc:'Transforma eletricidade em som: a corrente passa numa bobina que empurra a membrana. Só faz som quando a corrente VARIA: com corrente contínua dá um estalo ao ligar e depois fica parado (e a aquecer). Para a simulação, é uma resistência pequena ({Z} Ω).',
     how:'Desligado: modo Ω entre as pernas dá um pouco menos do que o valor escrito nele (um de 8 Ω mede uns 6 a 7 Ω). OL: bobina partida. Ao encostar as pontas ouve-se um pequeno estalo, o que é bom sinal.'},
+  motor:{nome:'Motor DC',pref:'M',half:.6,pinos:['+','−'],def:{nominal:3,carga:'livre'},
+    desc:'Motor elétrico pequeno, como os de brinquedos. A corrente na bobina faz o eixo rodar; ao contrário (+ e − trocados), roda para o outro lado. Enquanto roda, ele próprio gera uma tensão contra a pilha (a força contra-eletromotriz), por isso a rodar livre gasta pouca corrente e travado gasta muita.',
+    how:'Com energia: a tensão entre as pernas deve ser perto da da fonte. Se tem tensão e não roda, roda-o à mão: se arranca, as escovas estão gastas; se está preso, é mecânico. Desligado: modo Ω entre as pernas dá poucos ohms (OL quer dizer bobina ou escova partida).'},
   fio:{nome:'Fio / jumper',pref:'W',half:.9,pinos:['a','b'],def:{},
     desc:'Liga dois pontos. Idealmente não perde tensão nenhuma.',
     how:'Desligado: continuidade de ponta a ponta. Abana-o com cuidado: se o apito falha, está partido por dentro.'}
 };
+const MOTOR=n=>{const v=n||3,R=v*v/3,k=(v-.15*3/v*R)/838,inl=.15*3/v;return{R,k,b:k*inl/838,J:4.6e-7*(v/3)**2,istall:v/R}};
 const RINT={fonte:.05,fio:.01,interruptor:.02,botao:.02,fusivel:.05},G_PISTA=1000,GMIN=1e-9,OPEN=1e-12;
 
 const npins=c=>TYPES[c.tipo].pinos.length,pinIdx=c=>Array.from({length:npins(c)},(_,i)=>i);
@@ -75,7 +79,7 @@ function normalizar(j){const erros=[];
     let id=String(c.id||'').replace(/[^\wÀ-ÿ-]/g,'').slice(0,16);if(!id||ids.has(id))id=novoId(circ,c.tipo);ids.add(id);
     const o={id,tipo:c.tipo,x:+c.x||0,y:+c.y||0,rot:((+c.rot||0)%360+360)%360,...TYPES[c.tipo].def};if(c.queimado===true)o.queimado=true;
     for(const k in TYPES[c.tipo].def)if(c[k]!==undefined)o[k]=typeof o[k]==='number'?(+c[k]||o[k]):typeof o[k]==='boolean'?!!c[k]:String(c[k]);
-    if(c.tipo==='microfone'&&c.nivel!==undefined)o.nivel=Math.max(0,Math.min(100,+c.nivel||0));if(c.tipo==='microfone'&&!['grave','medio','agudo'].includes(o.tom))o.tom='medio';if(c.tipo==='pot'&&c.posicao!==undefined)o.posicao=Math.max(0,Math.min(100,+c.posicao||0));circ.componentes.push(o)});
+    if(c.tipo==='motor'){if(![3,6,12].includes(o.nominal))o.nominal=3;if(!['livre','roda','travado'].includes(o.carga))o.carga='livre'}if(c.tipo==='microfone'&&c.nivel!==undefined)o.nivel=Math.max(0,Math.min(100,+c.nivel||0));if(c.tipo==='microfone'&&!['grave','medio','agudo'].includes(o.tom))o.tom='medio';if(c.tipo==='pot'&&c.posicao!==undefined)o.posicao=Math.max(0,Math.min(100,+c.posicao||0));circ.componentes.push(o)});
   (Array.isArray(j.pistas)?j.pistas:[]).forEach((p,n)=>{
     const pts=(p&&Array.isArray(p.pontos)?p.pontos:[]).filter(q=>Array.isArray(q)&&q.length>=2).map(q=>[+q[0]||0,+q[1]||0]);
     if(pts.length<2){erros.push(`Pista ${n+1}: precisa de pelo menos 2 pontos.`);return}
@@ -111,9 +115,9 @@ function simular(circ,opt={}){
     case'resistencia':return 1/Math.max(1e-3,c.valor);case'lampada':return c.potencia/Math.max(.01,c.tensao*c.tensao);
     case'fonte':case'fio':return 1/RINT[c.tipo];case'interruptor':return c.ligado?1/RINT.interruptor:OPEN;case'botao':return c.premido?1/RINT.botao:OPEN;
     case'fusivel':return s.blown?OPEN:1/RINT.fusivel;case'condensador':return opt.dt?c.capacitancia/opt.dt:OPEN;
-    case'led':return s.on?1/8:OPEN;case'microfone':return 1/2000;case'altifalante':return 1/Math.max(.5,c.impedancia);case'diodo':return s.on?1/.3:OPEN}return OPEN};
+    case'led':return s.on?1/8:OPEN;case'microfone':return 1/2000;case'motor':{const p=MOTOR(c.nominal);return c.carga==='travado'||opt.dt?1/p.R:1/(p.R+p.k*p.k/(p.b*(c.carga==='roda'?4:1)))}case'altifalante':return 1/Math.max(.5,c.impedancia);case'diodo':return s.on?1/.3:OPEN}return OPEN};
   const micV=c=>{if(!opt.dt||c.queimado)return 0;const n=opt.mic&&opt.mic[c.id]!==undefined?opt.mic[c.id]:c.nivel;return n/100*.05*Math.sin(2*Math.PI*4*(opt.t||0))};
-  const offOf=c=>c.tipo==='microfone'?micV(c):c.tipo==='fonte'?c.tensao:c.tipo==='condensador'&&opt.dt?((opt.vc&&opt.vc[c.id])||0):(c.tipo==='led'||c.tipo==='diodo')&&st[c.id].on?vfOf(c):0;
+  const offOf=c=>c.tipo==='motor'?(opt.dt&&c.carga!=='travado'&&!c.queimado?MOTOR(c.nominal).k*((opt.vc&&opt.vc[c.id])||0):0):c.tipo==='microfone'?micV(c):c.tipo==='fonte'?c.tensao:c.tipo==='condensador'&&opt.dt?((opt.vc&&opt.vc[c.id])||0):(c.tipo==='led'||c.tipo==='diodo')&&st[c.id].on?vfOf(c):0;
   const potR=c=>{const p=Math.max(0,Math.min(100,c.posicao))/100;return[Math.max(1,c.valor*p),Math.max(1,c.valor*(1-p))]};
   const icOf=c=>{const s=st[c.id],[e,,k]=pins[c.id];if(c.queimado)return 0;return s.sat?GSAT*(V[k]-V[e]-VSAT):c.beta*s.ib};
   const cur=c=>{if(c.tipo==='npn')return icOf(c);const [a,b]=pins[c.id];return gOf(c)*(V[a]-V[b]-offOf(c))};
@@ -167,6 +171,13 @@ function simular(circ,opt={}){
     if(c.tipo==='microfone'){r.sinal=micV(c);r.p=0}
     if(c.tipo==='altifalante'){r.p=i*i*Math.max(.5,c.impedancia);if(r.p>c.potencia)w.push(`Recebe ${fmt(r.p,2)} W, acima dos ${fmt(c.potencia,2)} W que aguenta: a bobina aquece e pode queimar. Põe uma resistência em série ou usa menos tensão.`);
       else if(!opt.dt&&Math.abs(i)>.001)w.push(`Passam ${fmtI(i)} sempre iguais (corrente contínua). Assim não há som: a membrana é empurrada uma vez e fica parada. Liga o relógio da simulação para ouvir o estalo, ou alimenta-o com um sinal que varie.`)}
+    if(c.tipo==='motor'){const q=MOTOR(c.nominal),bt=q.b*(c.carga==='roda'?4:1),w0=(opt.vc&&opt.vc[c.id])||0;let om;
+      if(c.carga==='travado'||c.queimado)om=0;else if(opt.dt)om=w0+opt.dt/q.J*(q.k*i-bt*w0);else om=q.k*i/bt;
+      r.omega=om;r.rpm=om*60/(2*Math.PI);r.fcem=c.carga==='travado'?0:q.k*om;r.p=i*i*q.R;const ps=c.nominal*c.nominal/q.R;
+      if(!fl&&Math.abs(va-vb)>c.nominal*1.6)w.push(`Recebe ${fmtV(Math.abs(va-vb))}, muito acima dos ${c.nominal} V para que foi feito. Roda depressa de mais e aquece; dura muito menos.`);
+      if(c.carga==='travado'&&Math.abs(i)>.01)w.push(`Travado: sem rodar, não gera tensão contra a pilha e passa a corrente máxima (${fmtI(i)}). A bobina aquece depressa: na vida real, desliga-o logo.`);
+      else if(r.p>ps*.5)w.push(`A bobina está a aquecer (${fmt(r.p,2)} W).`);
+      r.aquece=r.p>ps*.5;r.queimaM=r.p>ps*2}
     if(c.tipo==='lampada'){r.p=i*i/gOf(c);r.brilho=Math.min(1.5,r.p/c.potencia)}
     if(c.tipo==='led'){const vf=vfOf(c);if(i>.02)w.push(`Passam ${fmtI(i)}, acima dos 20 mA que um LED normal aguenta. Põe uma resistência maior em série.`);
       if(!fl&&va-vb< -.5)w.push('Está ao contrário em relação à corrente: só conduz do ânodo (+) para o cátodo (−), por isso não acende.');
@@ -176,9 +187,10 @@ function simular(circ,opt={}){
       if(!fl&&c.variante==='eletrolitico'&&dv< -1)w.push('Eletrolítico ligado ao contrário (o − está na tensão mais alta). Na vida real aquece e pode rebentar!');
       if(!fl&&Math.abs(dv)>c.tensao_max)w.push(`Tem ${fmtV(Math.abs(dv))} aos terminais, acima dos ${fmt(c.tensao_max)} V que aguenta. Usa um condensador de tensão maior.`);
     }
-    r.queima=!c.queimado&&((c.tipo==='fusivel'&&s.blown)||(c.tipo==='led'&&i>.05)||(c.tipo==='resistencia'&&r.p>2*c.potencia)||(c.tipo==='altifalante'&&r.p>2*c.potencia));
+    r.queima=!c.queimado&&((c.tipo==='fusivel'&&s.blown)||(c.tipo==='led'&&i>.05)||(c.tipo==='resistencia'&&r.p>2*c.potencia)||(c.tipo==='altifalante'&&r.p>2*c.potencia)||(c.tipo==='motor'&&r.queimaM));
     if(c.queimado){w.length=0;w.push(({fusivel:`Queimado: o circuito pediu mais do que ${fmtI(c.corrente)}. Quase sempre é um curto-circuito (uma pista ou fio que liga o lado do + diretamente ao lado do −). Corrige a causa e depois renova o fusível.`,
       led:'Queimado: passou demasiada corrente. Põe uma resistência maior em série (ou uma fonte mais baixa) antes de o renovar.',
+      motor:'Queimado: a bobina aqueceu de mais (tensão a mais ou motor travado muito tempo). Corrige a causa antes de o renovar.',
       altifalante:'Queimado: a bobina aqueceu de mais e abriu. Usa menos tensão ou uma resistência em série antes de o renovar.',
       resistencia:`Queimada: teve de dissipar muito mais do que os ${fmt(c.potencia,2)} W que aguenta. Usa uma resistência de mais potência ou de mais ohms antes de a renovar.`})[c.tipo]||'Queimado.')}
     comp[c.id]=r;avisos.push(...w.map(t=>[c.id,t]))}

@@ -92,6 +92,8 @@
         { "properties": { "tipo": { "const": "botao" }, "premido": { "type": "boolean", "default": false } } },
         { "properties": { "tipo": { "const": "fusivel" }, "corrente": { "type": "number", "exclusiveMinimum": 0, "default": 0.1, "description": "Amperes a partir dos quais queima." } } },
         { "properties": { "tipo": { "const": "lampada" }, "tensao": { "type": "number", "default": 6 }, "potencia": { "type": "number", "default": 0.6 } } },
+        { "description": "Motor DC pequeno. Pino 0 = +, pino 1 = −; ao contrário roda para o outro lado.",
+          "properties": { "tipo": { "const": "motor" }, "nominal": { "enum": [3, 6, 12], "default": 3, "description": "Tensão para que foi feito (V)." }, "carga": { "enum": ["livre", "roda", "travado"], "default": "livre" } } },
         { "description": "Microfone (fonte de sinal pequena, só com o relógio da simulação a correr). Pino 0 = +, pino 1 = −.",
           "properties": { "tipo": { "const": "microfone" }, "nivel": { "type": "number", "minimum": 0, "maximum": 100, "default": 50, "description": "Volume do som que chega, em %." }, "tom": { "enum": ["grave", "medio", "agudo"], "default": "medio" }, "real": { "type": "boolean", "default": false, "description": "Usar o microfone do computador." } } },
         { "description": "Altifalante. Pino 0 = +, pino 1 = −.",
