@@ -33,6 +33,9 @@ const TYPES={
   npn:{nome:'Transístor NPN',pref:'Q',half:.5,pinos:['emissor (E)','base (B)','coletor (C)'],def:{beta:100},
     desc:'Interruptor eletrónico: uma corrente pequena a entrar na base (B) deixa passar uma corrente muito maior do coletor (C) para o emissor (E). Sem corrente na base, fica desligado.',
     how:'Com energia: entre base e emissor deve haver ~0,65 V quando está a conduzir. Coletor perto de 0 V (em relação ao emissor) quer dizer ligado a fundo; perto da tensão da fonte, desligado. Desligado do circuito: modo díodo entre base e emissor e entre base e coletor (~0,6 V num sentido, OL no outro).'},
+  pot:{nome:'Potenciómetro',pref:'RV',half:.6,pinos:['ponta A','cursor (W)','ponta B'],def:{valor:10000,posicao:50,potencia:.25},
+    desc:'Resistência ajustável, como o botão do volume. Entre as duas pontas (A e B) tem sempre o valor total; o cursor (W, a perna do meio) desliza por dentro e divide esse valor em duas partes. Rodar o botão muda quanto fica de cada lado.',
+    how:'Desligado: modo Ω entre A e B dá o valor total. Entre o cursor e uma das pontas, o valor deve mudar suavemente ao rodar; se saltar ou der OL em algumas posições, a pista interna está gasta. Com energia: a tensão no cursor deve subir e descer ao rodar.'},
   fio:{nome:'Fio / jumper',pref:'W',half:.9,pinos:['a','b'],def:{},
     desc:'Liga dois pontos. Idealmente não perde tensão nenhuma.',
     how:'Desligado: continuidade de ponta a ponta. Abana-o com cuidado: se o apito falha, está partido por dentro.'}
@@ -66,7 +69,7 @@ function normalizar(j){const erros=[];
     let id=String(c.id||'').replace(/[^\wÀ-ÿ-]/g,'').slice(0,16);if(!id||ids.has(id))id=novoId(circ,c.tipo);ids.add(id);
     const o={id,tipo:c.tipo,x:+c.x||0,y:+c.y||0,rot:((+c.rot||0)%360+360)%360,...TYPES[c.tipo].def};if(c.queimado===true)o.queimado=true;
     for(const k in TYPES[c.tipo].def)if(c[k]!==undefined)o[k]=typeof o[k]==='number'?(+c[k]||o[k]):typeof o[k]==='boolean'?!!c[k]:String(c[k]);
-    circ.componentes.push(o)});
+    if(c.tipo==='pot'&&c.posicao!==undefined)o.posicao=Math.max(0,Math.min(100,+c.posicao||0));circ.componentes.push(o)});
   (Array.isArray(j.pistas)?j.pistas:[]).forEach((p,n)=>{
     const pts=(p&&Array.isArray(p.pontos)?p.pontos:[]).filter(q=>Array.isArray(q)&&q.length>=2).map(q=>[+q[0]||0,+q[1]||0]);
     if(pts.length<2){erros.push(`Pista ${n+1}: precisa de pelo menos 2 pontos.`);return}
@@ -104,6 +107,7 @@ function simular(circ,opt={}){
     case'fusivel':return s.blown?OPEN:1/RINT.fusivel;case'condensador':return opt.dt?c.capacitancia/opt.dt:OPEN;
     case'led':return s.on?1/8:OPEN;case'diodo':return s.on?1/.3:OPEN}return OPEN};
   const offOf=c=>c.tipo==='fonte'?c.tensao:c.tipo==='condensador'&&opt.dt?((opt.vc&&opt.vc[c.id])||0):(c.tipo==='led'||c.tipo==='diodo')&&st[c.id].on?vfOf(c):0;
+  const potR=c=>{const p=Math.max(0,Math.min(100,c.posicao))/100;return[Math.max(1,c.valor*p),Math.max(1,c.valor*(1-p))]};
   const icOf=c=>{const s=st[c.id],[e,,k]=pins[c.id];if(c.queimado)return 0;return s.sat?GSAT*(V[k]-V[e]-VSAT):c.beta*s.ib};
   const cur=c=>{if(c.tipo==='npn')return icOf(c);const [a,b]=pins[c.id];return gOf(c)*(V[a]-V[b]-offOf(c))};
   for(let pass=0;pass<12&&N;pass++){
@@ -112,7 +116,8 @@ function simular(circ,opt={}){
     const stamp=(a,b,g)=>{A[a][a]+=g;A[b][b]+=g;A[a][b]-=g;A[b][a]-=g};
     for(let k=0;k<N;k++)A[k][k]+=GMIN;if(gnd>=0)A[gnd][gnd]+=1e6;
     for(const s of segs)stamp(s.na,s.nb,G_PISTA);
-    for(const c of C){if(c.tipo==='npn'){const s=st[c.id],[e,b,k]=pins[c.id];if(c.queimado)continue;
+    for(const c of C){if(c.tipo==='pot'){const [a,w,b]=pins[c.id],[ra,rb]=potR(c),q=c.queimado?OPEN:1;if(a!==w)stamp(a,w,c.queimado?OPEN:1/ra);if(w!==b)stamp(w,b,c.queimado?OPEN:1/rb);continue}
+      if(c.tipo==='npn'){const s=st[c.id],[e,b,k]=pins[c.id];if(c.queimado)continue;
         if(b!==e&&s.on){stamp(b,e,GBE);I[b]+=GBE*VBE;I[e]-=GBE*VBE}else if(b!==e)stamp(b,e,OPEN);
         if(k!==e){if(s.sat){stamp(k,e,GSAT);I[k]+=GSAT*VSAT;I[e]-=GSAT*VSAT}else{stamp(k,e,1e-7);const ic=c.beta*s.ib;I[k]-=ic;I[e]+=ic}}continue}
       const [a,b]=pins[c.id];if(a===b)continue;const g=gOf(c),o=offOf(c);stamp(a,b,g);if(o){I[a]+=g*o;I[b]-=g*o}}
@@ -133,10 +138,15 @@ function simular(circ,opt={}){
   const uf=Array.from({length:N},(_,i)=>i),find=i=>{while(uf[i]!==i)i=uf[i]=uf[uf[i]];return i};for(const s of segs)uf[find(s.na)]=find(s.nb);
   /* nós "soltos": sem caminho condutor até ao − da fonte (a tensão deles é indefinida) */
   const u2=Array.from({length:N},(_,i)=>i),f2=i=>{while(u2[i]!==i)i=u2[i]=u2[u2[i]];return i},j2=(x,y)=>{u2[f2(x)]=f2(y)};
-  for(const s of segs)j2(s.na,s.nb);for(const c of C){if(c.tipo==='npn'){const s=st[c.id],[e,b,k]=pins[c.id];if(s.on)j2(b,e);if(s.sat||s.ib>1e-9)j2(k,e);continue}const [x,y]=pins[c.id];if(x!==y&&gOf(c)>1e-6)j2(x,y)}
+  for(const s of segs)j2(s.na,s.nb);for(const c of C){if(c.tipo==='pot'){const [a,w,b]=pins[c.id];if(!c.queimado){j2(a,w);j2(w,b)}continue}if(c.tipo==='npn'){const s=st[c.id],[e,b,k]=pins[c.id];if(s.on)j2(b,e);if(s.sat||s.ib>1e-9)j2(k,e);continue}const [x,y]=pins[c.id];if(x!==y&&gOf(c)>1e-6)j2(x,y)}
   const solto=n=>gnd<0||f2(n)!==f2(gnd);
   const comp={},avisos=[];
-  for(const c of C){if(c.tipo==='npn'){const s=st[c.id],[e,b,k]=pins[c.id],w=[],ic=c.queimado?0:icOf(c),vc=V[k]||0,ve=V[e]||0,vbb=V[b]||0;
+  for(const c of C){if(c.tipo==='pot'){const [a,wp,b]=pins[c.id],[ra,rb]=potR(c),w=[],va=V[a]||0,vw=V[wp]||0,vb=V[b]||0,ia=c.queimado?0:(va-vw)/ra,ib=c.queimado?0:(vw-vb)/rb;
+      const r={va,vb,vw,i:ia,ia,ib,ra,rb,v:[va,vw,vb],nets:[find(a),find(b)],nets3:[find(a),find(wp),find(b)],nodes:[a,b],on:true,warn:w,p:ia*ia*ra+ib*ib*rb,solto:[solto(a),solto(b)]};
+      if(r.p>c.potencia)w.push(`Dissipa ${fmt(r.p,2)} W, acima dos ${fmt(c.potencia,2)} W que aguenta. Cuidado com o cursor perto de uma ponta: a resistência que sobra fica muito pequena e passa muita corrente.`);
+      r.queima=!c.queimado&&r.p>2*c.potencia;if(c.queimado){w.length=0;w.push('Queimado: dissipou demasiada potência. Põe uma resistência fixa em série com ele para limitar a corrente, antes de o renovar.')}
+      comp[c.id]=r;avisos.push(...w.map(t=>[c.id,t]));continue}
+    if(c.tipo==='npn'){const s=st[c.id],[e,b,k]=pins[c.id],w=[],ic=c.queimado?0:icOf(c),vc=V[k]||0,ve=V[e]||0,vbb=V[b]||0;
       const r={va:vc,vb:ve,i:ic,ib:s.on?s.ib:0,v:[ve,vbb,vc],nets:[find(k),find(e)],nets3:[find(e),find(b),find(k)],nodes:[k,e],on:s.on,warn:w,p:Math.max(0,(vc-ve)*ic),
         solto:[solto(k),solto(e)],modo:c.queimado?'queimado':!s.on||s.ib<1e-9?'corte':s.sat?'saturação':'ativo'};
       if(ic>.1)w.push(`Passam ${fmtI(ic)} pelo coletor, acima dos 100 mA que um transístor pequeno (BC547) aguenta. Põe uma resistência maior no coletor.`);

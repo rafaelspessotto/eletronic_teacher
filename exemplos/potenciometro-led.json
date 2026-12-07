@@ -1,0 +1,168 @@
+{
+  "formato": "rastreador-corrente",
+  "versao": 1,
+  "nome": "Potenciómetro a regular um LED",
+  "componentes": [
+    {
+      "id": "V1",
+      "tipo": "fonte",
+      "x": -4.5,
+      "y": 0,
+      "rot": 90,
+      "tensao": 9
+    },
+    {
+      "id": "RV1",
+      "tipo": "pot",
+      "x": -1,
+      "y": -2,
+      "rot": 0,
+      "valor": 10000,
+      "posicao": 50
+    },
+    {
+      "id": "R1",
+      "tipo": "resistencia",
+      "x": 1,
+      "y": 0,
+      "rot": 0,
+      "valor": 220
+    },
+    {
+      "id": "LED1",
+      "tipo": "led",
+      "x": 3,
+      "y": 0,
+      "rot": 0,
+      "cor": "vermelho"
+    }
+  ],
+  "pistas": [
+    {
+      "id": "P1",
+      "pontos": [
+        [
+          -4.5,
+          -0.9
+        ],
+        [
+          -4.5,
+          -2
+        ],
+        [
+          -1.6,
+          -2
+        ]
+      ],
+      "inicio": {
+        "comp": "V1",
+        "pino": 0
+      },
+      "fim": {
+        "comp": "RV1",
+        "pino": 0
+      }
+    },
+    {
+      "id": "P2",
+      "pontos": [
+        [
+          -0.4,
+          -2
+        ],
+        [
+          -0.4,
+          -2.8
+        ],
+        [
+          5,
+          -2.8
+        ],
+        [
+          5,
+          2.5
+        ],
+        [
+          -4.5,
+          2.5
+        ],
+        [
+          -4.5,
+          0.9
+        ]
+      ],
+      "inicio": {
+        "comp": "RV1",
+        "pino": 2
+      },
+      "fim": {
+        "comp": "V1",
+        "pino": 1
+      }
+    },
+    {
+      "id": "P3",
+      "pontos": [
+        [
+          -1,
+          -2
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          0.4,
+          0
+        ]
+      ],
+      "inicio": {
+        "comp": "RV1",
+        "pino": 1
+      },
+      "fim": {
+        "comp": "R1",
+        "pino": 0
+      }
+    },
+    {
+      "id": "P4",
+      "pontos": [
+        [
+          1.6,
+          0
+        ],
+        [
+          2.4,
+          0
+        ]
+      ],
+      "inicio": {
+        "comp": "R1",
+        "pino": 1
+      },
+      "fim": {
+        "comp": "LED1",
+        "pino": 0
+      }
+    },
+    {
+      "id": "P5",
+      "pontos": [
+        [
+          3.6,
+          0
+        ],
+        [
+          3.6,
+          2.5
+        ]
+      ],
+      "inicio": {
+        "comp": "LED1",
+        "pino": 1
+      },
+      "fim": null
+    }
+  ]
+}
