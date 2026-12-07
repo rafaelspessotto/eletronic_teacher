@@ -1604,7 +1604,9 @@ function readout(c){const r=sim.comp[c.id],cells=[];
   return`<div class="exp">${cells.map(([a,b])=>`<div>${a}<strong>${esc(b)}</strong></div>`).join('')}</div>`}
 const tx=(s,c)=>s.replace(/\{Z\}/g,c.tipo==='altifalante'?fmt(c.impedancia):'').replace(/\{V\}/g,c.tipo==='fonte'?fmt(c.tensao):'').replace(/\{VF\}/g,fmt(vfOf(c),2));
 let lastSelKey='';
-function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall','big');FL.style.height='';clampFloat();$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
+let rpKey='';
+function renderPanel(){const P=$('insp'),k=mode+'|'+(sel?sel.k+sel.id:'')+'|'+(mode==='aprender'?lstep:''),top=P.scrollTop;renderPanel0();P.scrollTop=k===rpKey?top:0;rpKey=k}
+function renderPanel0(){const P=$('insp');FL.classList.remove('wide','tall','big');FL.style.height='';clampFloat();$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
   $('ftitle').textContent=!sel?'Como usar a placa':sel.k==='p'?'Pista '+sel.id:`${sel.id} · ${byId(sel.id)?TYPES[byId(sel.id).tipo].nome:''}`;
   if(!sel){P.innerHTML=`<div class="empty"><div class="tag">Montar</div><ol><li>Arrasta componentes da gaveta (à direita) para a placa; com “Pista” ligas os pinos.</li><li>Clica num componente para mudar os valores, rodá-lo ou apagá-lo.</li></ol>
     <div class="tag">Testar (procurar avarias)</div><ol><li>Começa pela fonte de energia: mede se tem tensão.</li><li>Segue o caminho: o componente laranja é o próximo a testar.</li><li>Em cada um, responde: a energia chega? E passa para o outro lado?</li><li>Onde a energia chega mas não passa, encontraste o problema.</li></ol><button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>`;return}
@@ -1620,7 +1622,7 @@ function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall','big'
     <div><div class="tag" style="margin-bottom:6px">Valores esperados (em relação ao − da fonte)</div><div id="rdo">${readout(c)}</div></div>${['condensador','microfone','altifalante','motor'].includes(c.tipo)?tCtl():''}${warns}
     <div class="tsec"><div class="tag">Testar ${esc(c.id)}</div>
     ${isF?'':`<div class="qrow"><span>A energia chega à entrada?</span>${qSw('chega',t.chega)}</div>`}
-    <div class="qrow ${!isF&&t.chega!=='sim'?'off':''}"><span>${isF?`A fonte tem tensão (perto de ${fmt(c.tensao)} V)?`:'A corrente passa e sai do outro lado?'}</span>${qSw('passa',t.passa)}</div>
+    <div class="qrow ${!isF&&t.chega!=='sim'?'off':''}"><span>${isF?`A fonte tem tensão (perto de ${fmt(c.tensao)} V)?`:'A corrente passa e sai do outro lado?'}${isF?'':`<br><span class="small" style="font-weight:400;visibility:${t.chega!=='sim'?'visible':'hidden'}">Responde primeiro à de cima: só dá para saber se passa depois de a energia chegar.</span>`}</span>${qSw('passa',t.passa)}</div>
     <details><summary>Como testar com o multímetro</summary><p>${esc(tx(ty.how,c))}</p></details>
     <label class="q"><span>As tuas notas</span><textarea id="nota" rows="2" placeholder="Ex.: medi 8,7 V na entrada">${esc(t.nota)}</textarea></label>
     <button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>
