@@ -271,11 +271,15 @@ function cortarPista(c){const P=[0,1].map(i=>pinPos(c,i).map(r2));
     return true}
   return false}
 function setTool(t){tool=t;drawing=null;prevLine.visible=false;ghost.visible=false;ring.visible=false;renderer.domElement.style.cursor='';if(PI[t])ghostFor(t);renderToolbar();hintUpdate()}
-let palHidden=false;try{palHidden=localStorage.getItem('rastreador-gaveta')==='0'}catch(e){}
+let tabs_={editar:'comp',testar:'diag',aprender:'list'},palHidden=false;try{palHidden=localStorage.getItem('rastreador-gaveta')==='0'}catch(e){}
 function setPal(h){palHidden=h;try{localStorage.setItem('rastreador-gaveta',h?'0':'1')}catch(e){}renderToolbar()}
 function renderToolbar(){const ed=mode==='editar';
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
-  $('pal').hidden=!ed||palHidden;$('paltab').hidden=!ed||!palHidden;
+  $('pal').hidden=palHidden;$('paltab').hidden=!palHidden;
+  if(!ed&&tabs_[mode]==='comp')tabs_[mode]='list';const tb=tabs_[mode];
+  document.querySelectorAll('[data-tab]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.tab===tb));if(b.dataset.tab==='comp')b.hidden=!ed});
+  document.querySelectorAll('[data-pane]').forEach(d=>{d.hidden=d.dataset.pane!==tb});
+  $('tabList').textContent=mode==='aprender'?'Passos':mode==='testar'?'Ordem de teste':'Lista';
   document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));
   document.querySelectorAll('.pi').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===tool)));
   $('flip').hidden=ed;$('painel').setAttribute('aria-pressed',String(!flState.hidden))}
@@ -307,7 +311,13 @@ $('fh').addEventListener('pointermove',e=>{if(!fdrag)return;flState.x=fdrag.ox+e
 $('fh').addEventListener('pointerup',()=>{if(fdrag){fdrag=null;applyFloat()}});
 $('fh').addEventListener('dblclick',e=>{if(!e.target.closest('button')){flState.min=!flState.min;applyFloat()}});
 new ResizeObserver(()=>clampFloat()).observe(stage);
-$('jsonBtn').addEventListener('click',()=>{$('jsonc').open=true;$('jsonc').scrollIntoView({behavior:'smooth'})});
+$('jsonBtn').addEventListener('click',()=>{tabs_[mode]='json';setPal(false)});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tabs_[mode]=b.dataset.tab;renderToolbar()}});
+/* pega para alargar / estreitar o painel lateral */
+{const pal=$('pal'),rz=$('rsz');let w0=null;try{const w=+localStorage.getItem('rastreador-largura');if(w>=240)pal.style.setProperty('--side',w+'px')}catch(e){}
+  rz.addEventListener('pointerdown',e=>{w0={x:e.clientX,w:pal.offsetWidth};rz.classList.add('on');rz.setPointerCapture(e.pointerId);e.preventDefault()});
+  rz.addEventListener('pointermove',e=>{if(!w0)return;const w=Math.max(240,Math.min(innerWidth*.7,w0.w+w0.x-e.clientX));pal.style.setProperty('--side',Math.round(w)+'px')});
+  rz.addEventListener('pointerup',()=>{if(!w0)return;w0=null;rz.classList.remove('on');try{localStorage.setItem('rastreador-largura',String(pal.offsetWidth))}catch(e){}})}
 function hintUpdate(){const h=$('hint');
   h.textContent=mode==='aprender'?'Visita guiada: lê a janela, carrega em “Experimenta” e passa o rato pelas pistas. Setas do teclado mudam de passo.':mode==='testar'?'Passa o rato por uma pista para ver a tensão. Arrasta para rodar, roda do rato para zoom.':
     tool==='pista'?(drawing?'Clica para fazer cantos. Termina num pino ou noutra pista, ou com duplo clique / Enter. Esc cancela.':'Clica num pino (círculo amarelo) para começar a pista.'):

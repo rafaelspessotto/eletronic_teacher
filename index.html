@@ -111,16 +111,25 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
 .empty ol{margin:0;padding-left:20px}.empty li{margin-bottom:6px}
 </style>
 <style>
-.pal{width:250px;flex:none;height:calc(100dvh - 86px);min-height:460px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.pal{position:relative;width:var(--side,300px);flex:none;height:calc(100dvh - 86px);min-height:460px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .pal[hidden]{display:none}
-.ph{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 14px;border-bottom:1px solid var(--line);font-weight:700}
-.ph button{width:36px;height:36px;border:0;border-radius:8px;background:transparent;display:grid;place-items:center}
-.ph button:hover{background:var(--bg)}
-.pb{overflow:auto;padding:10px;display:flex;flex-direction:column;gap:10px}
+.rsz{position:absolute;left:0;top:0;bottom:0;width:10px;cursor:ew-resize;z-index:2;touch-action:none}
+.rsz::after{content:"";position:absolute;left:3px;top:50%;width:4px;height:44px;margin-top:-22px;border-radius:4px;background:var(--line)}
+.rsz:hover::after,.rsz.on::after{background:var(--cur)}
+.ph{display:flex;align-items:center;gap:6px;padding:8px 6px 8px 14px;border-bottom:1px solid var(--line)}
+.ph>button{width:36px;height:36px;flex:none;border:0;border-radius:8px;background:transparent;display:grid;place-items:center}
+.ph>button:hover{background:var(--bg)}
+.tabs{flex:1;display:flex;flex-wrap:wrap;gap:4px}
+.tabs button{min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:transparent;font-size:13.5px;font-weight:700}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs button[hidden]{display:none}
+.pb{flex:1;overflow:auto;padding:12px 12px 12px 18px;display:flex;flex-direction:column;gap:10px}
+.pb[hidden]{display:none}
+.pb h3{margin:0;font-size:16px}
 .tools2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .tools2 button{min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;border:1px solid var(--line);background:transparent;font-size:13px;font-weight:600}
 .tools2 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
 .pi{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px 8px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:grab;touch-action:none;user-select:none;font-size:12.5px;font-weight:600;line-height:1.2;text-align:center}
 .pi:hover{border-color:var(--ink)}
 .pi[aria-pressed=true]{border-color:var(--cur);box-shadow:0 0 0 2px var(--cur) inset}
@@ -129,7 +138,18 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
 .pi svg text,.dragc svg text{fill:currentColor;stroke:none;font:700 11px Archivo,sans-serif}
 .dragc{position:fixed;z-index:50;pointer-events:none;padding:6px 10px;border-radius:10px;background:var(--panel);border:2px solid var(--cur);box-shadow:0 8px 24px #0004;transform:translate(-50%,-50%)}
 .ptip{font-size:12.5px;color:var(--mute);margin:0}
-@media(max-width:800px){.work{flex-direction:column}.pal{width:auto;height:auto;min-height:0}.pgrid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:36px;padding:0 10px;border-radius:999px;border:2px solid var(--off);background:transparent;font-size:14px;font-weight:600;text-align:left}
+.chip.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,transparent)}
+.chip.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 16%,transparent)}
+.chip.next{border-color:var(--next);background:color-mix(in srgb,var(--next) 16%,transparent)}
+.chip.sel{outline:2px solid var(--ink);outline-offset:2px}
+.diag p{margin:0 0 10px;padding-left:14px;border-left:4px solid var(--off)}
+.diag p.ok{border-color:var(--ok)}.diag p.bad{border-color:var(--bad)}.diag p.next,.diag p.warn{border-color:var(--next)}
+.jsonp .row{align-items:end}
+.jsonp textarea{flex:1;min-height:220px;font:13px/1.45 ui-monospace,Consolas,monospace;resize:none}
+#jmsg{margin:0;font-size:14px}
+@media(max-width:800px){.work{flex-direction:column}.pal{width:auto;height:70dvh;min-height:0}.rsz{display:none}}
 </style>
 <main class="work">
   <div class="stage" id="stage">
@@ -143,11 +163,14 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
       <div class="fb" id="insp"></div>
       <div class="ffoot" id="ffoot" hidden></div>
     </div>
-    <button class="paltab" id="paltab" hidden>Componentes</button>
+    <button class="paltab" id="paltab" hidden>Painel</button>
   </div>
-  <aside class="pal" id="pal" hidden>
-    <div class="ph">Componentes<button id="palClose" title="Recolher" aria-label="Recolher a gaveta"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></div>
-    <div class="pb">
+  <aside class="pal" id="pal">
+    <div class="rsz" id="rsz" title="Arrasta para alargar ou estreitar o painel"></div>
+    <div class="ph"><div class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-tab="comp">Componentes</button><button role="tab" data-tab="list" id="tabList">Lista</button><button role="tab" data-tab="diag">Diagnóstico</button><button role="tab" data-tab="json">JSON</button></div>
+      <button id="palClose" title="Recolher o painel" aria-label="Recolher o painel"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></div>
+    <div class="pb" data-pane="comp">
       <div class="tools2">
         <button data-tool="sel"><svg class="i" viewBox="0 0 24 24"><path d="m4 4 7 17 2.5-7.5L21 11z"/></svg>Mover</button>
         <button data-tool="pista"><svg class="i" viewBox="0 0 24 24"><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/><path d="M6 19h6V5h6"/></svg>Pista</button>
@@ -155,45 +178,22 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
       <p class="ptip">Arrasta um símbolo para a placa (ou clica nele e depois na placa).</p>
       <div class="pgrid" id="pgrid"></div>
     </div>
+    <div class="pb" data-pane="list" hidden><h3 id="listT">Componentes</h3><div class="chips" id="list"></div></div>
+    <div class="pb diag" data-pane="diag" hidden><div id="diag"></div></div>
+    <div class="pb jsonp" data-pane="json" hidden>
+      <p class="small" style="margin:0">Tudo o que vês na placa está neste texto: componentes, valores, pistas e as anotações dos testes. O formato está descrito no ficheiro formato-circuito.schema.json.</p>
+      <label class="f">Nome do circuito<input id="cname"></label>
+      <div class="row">
+        <button class="btn" id="jdown">Descarregar .json</button>
+        <button class="btn" id="jcopy">Copiar</button>
+        <label class="btn" style="display:inline-flex;align-items:center">Abrir ficheiro…<input type="file" id="jfile" accept=".json,application/json" hidden></label>
+        <button class="btn pri" id="japply">Aplicar texto editado</button>
+      </div>
+      <textarea id="json" spellcheck="false" aria-label="JSON do circuito"></textarea>
+      <p id="jmsg" class="small"></p>
+    </div>
   </aside>
 </main>
-
-<style>
-.below{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:0 max(2vw,12px) 12px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
-.card h3{margin:0 0 10px;font-size:17px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{min-height:36px;padding:0 10px;border-radius:999px;border:2px solid var(--off);background:transparent;font-size:14px;font-weight:600}
-.chip.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,transparent)}
-.chip.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 16%,transparent)}
-.chip.next{border-color:var(--next);background:color-mix(in srgb,var(--next) 16%,transparent)}
-.chip.sel{outline:2px solid var(--ink);outline-offset:2px}
-.diag p{margin:0 0 10px;padding-left:14px;border-left:4px solid var(--off)}
-.diag p.ok{border-color:var(--ok)}.diag p.bad{border-color:var(--bad)}.diag p.next,.diag p.warn{border-color:var(--next)}
-.jsonc{margin:0 max(2vw,12px) 32px}
-.jsonc summary{cursor:pointer;font-weight:700;font-size:17px}
-.jsonc .row{margin:12px 0 10px;align-items:end}
-.jsonc textarea{min-height:280px;font:13px/1.45 ui-monospace,Consolas,monospace}
-#jmsg{margin:8px 0 0;font-size:15px}
-@media(max-width:900px){.below{grid-template-columns:minmax(0,1fr)}}
-</style>
-<section class="below">
-  <div class="card"><h3 id="listT">Componentes</h3><div class="chips" id="list"></div></div>
-  <div class="card diag"><h3>Diagnóstico</h3><div id="diag"></div></div>
-</section>
-<details class="card jsonc" id="jsonc">
-  <summary>O circuito em JSON</summary>
-  <p class="small" style="margin:10px 0 0">Tudo o que vês na placa está neste texto: componentes, valores, pistas e as anotações dos testes. O formato está descrito no ficheiro formato-circuito.schema.json.</p>
-  <div class="row">
-    <label class="f" style="flex:1 1 220px">Nome do circuito<input id="cname"></label>
-    <button class="btn" id="jdown">Descarregar .json</button>
-    <button class="btn" id="jcopy">Copiar</button>
-    <label class="btn" style="display:inline-flex;align-items:center">Abrir ficheiro…<input type="file" id="jfile" accept=".json,application/json" hidden></label>
-    <button class="btn pri" id="japply">Aplicar texto editado</button>
-  </div>
-  <textarea id="json" spellcheck="false" aria-label="JSON do circuito"></textarea>
-  <p id="jmsg" class="small"></p>
-</details>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
@@ -649,11 +649,15 @@ function cortarPista(c){const P=[0,1].map(i=>pinPos(c,i).map(r2));
     return true}
   return false}
 function setTool(t){tool=t;drawing=null;prevLine.visible=false;ghost.visible=false;ring.visible=false;renderer.domElement.style.cursor='';if(PI[t])ghostFor(t);renderToolbar();hintUpdate()}
-let palHidden=false;try{palHidden=localStorage.getItem('rastreador-gaveta')==='0'}catch(e){}
+let tabs_={editar:'comp',testar:'diag',aprender:'list'},palHidden=false;try{palHidden=localStorage.getItem('rastreador-gaveta')==='0'}catch(e){}
 function setPal(h){palHidden=h;try{localStorage.setItem('rastreador-gaveta',h?'0':'1')}catch(e){}renderToolbar()}
 function renderToolbar(){const ed=mode==='editar';
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
-  $('pal').hidden=!ed||palHidden;$('paltab').hidden=!ed||!palHidden;
+  $('pal').hidden=palHidden;$('paltab').hidden=!palHidden;
+  if(!ed&&tabs_[mode]==='comp')tabs_[mode]='list';const tb=tabs_[mode];
+  document.querySelectorAll('[data-tab]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.tab===tb));if(b.dataset.tab==='comp')b.hidden=!ed});
+  document.querySelectorAll('[data-pane]').forEach(d=>{d.hidden=d.dataset.pane!==tb});
+  $('tabList').textContent=mode==='aprender'?'Passos':mode==='testar'?'Ordem de teste':'Lista';
   document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));
   document.querySelectorAll('.pi').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===tool)));
   $('flip').hidden=ed;$('painel').setAttribute('aria-pressed',String(!flState.hidden))}
@@ -685,7 +689,13 @@ $('fh').addEventListener('pointermove',e=>{if(!fdrag)return;flState.x=fdrag.ox+e
 $('fh').addEventListener('pointerup',()=>{if(fdrag){fdrag=null;applyFloat()}});
 $('fh').addEventListener('dblclick',e=>{if(!e.target.closest('button')){flState.min=!flState.min;applyFloat()}});
 new ResizeObserver(()=>clampFloat()).observe(stage);
-$('jsonBtn').addEventListener('click',()=>{$('jsonc').open=true;$('jsonc').scrollIntoView({behavior:'smooth'})});
+$('jsonBtn').addEventListener('click',()=>{tabs_[mode]='json';setPal(false)});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tabs_[mode]=b.dataset.tab;renderToolbar()}});
+/* pega para alargar / estreitar o painel lateral */
+{const pal=$('pal'),rz=$('rsz');let w0=null;try{const w=+localStorage.getItem('rastreador-largura');if(w>=240)pal.style.setProperty('--side',w+'px')}catch(e){}
+  rz.addEventListener('pointerdown',e=>{w0={x:e.clientX,w:pal.offsetWidth};rz.classList.add('on');rz.setPointerCapture(e.pointerId);e.preventDefault()});
+  rz.addEventListener('pointermove',e=>{if(!w0)return;const w=Math.max(240,Math.min(innerWidth*.7,w0.w+w0.x-e.clientX));pal.style.setProperty('--side',Math.round(w)+'px')});
+  rz.addEventListener('pointerup',()=>{if(!w0)return;w0=null;rz.classList.remove('on');try{localStorage.setItem('rastreador-largura',String(pal.offsetWidth))}catch(e){}})}
 function hintUpdate(){const h=$('hint');
   h.textContent=mode==='aprender'?'Visita guiada: lê a janela, carrega em “Experimenta” e passa o rato pelas pistas. Setas do teclado mudam de passo.':mode==='testar'?'Passa o rato por uma pista para ver a tensão. Arrasta para rodar, roda do rato para zoom.':
     tool==='pista'?(drawing?'Clica para fazer cantos. Termina num pino ou noutra pista, ou com duplo clique / Enter. Esc cancela.':'Clica num pino (círculo amarelo) para começar a pista.'):
