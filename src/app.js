@@ -453,8 +453,8 @@ function renderPanel(){const P=$('insp');FL.classList.remove('wide','tall','big'
   P.innerHTML=`<div><div class="tag">${esc(ty.nome)} · arrasta na placa para mover</div></div><p>${esc(tx(ty.desc,c))}</p>${fieldsFor(c)}
     <div><div class="tag" style="margin-bottom:6px">Valores esperados (em relação ao − da fonte)</div><div id="rdo">${readout(c)}</div></div>${['condensador','microfone','altifalante','motor'].includes(c.tipo)?tCtl():''}${warns}
     <div class="tsec"><div class="tag">Testar ${esc(c.id)}</div>
-    ${isF?'':`<div class="q"><span>A energia chega à entrada?</span><div class="seg" data-q="chega">${segB(t.chega)}</div></div>`}
-    <div class="q ${!isF&&t.chega!=='sim'?'off':''}"><span>${isF?`A fonte tem tensão (perto de ${fmt(c.tensao)} V)?`:'A corrente passa e sai do outro lado?'}</span><div class="seg" data-q="passa">${segB(t.passa)}</div></div>
+    ${isF?'':`<div class="qrow"><span>A energia chega à entrada?</span>${qSw('chega',t.chega)}</div>`}
+    <div class="qrow ${!isF&&t.chega!=='sim'?'off':''}"><span>${isF?`A fonte tem tensão (perto de ${fmt(c.tensao)} V)?`:'A corrente passa e sai do outro lado?'}</span>${qSw('passa',t.passa)}</div>
     <details><summary>Como testar com o multímetro</summary><p>${esc(tx(ty.how,c))}</p></details>
     <label class="q"><span>As tuas notas</span><textarea id="nota" rows="2" placeholder="Ex.: medi 8,7 V na entrada">${esc(t.nota)}</textarea></label>
     <button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>
@@ -469,11 +469,13 @@ function irProximo(){const cur=sel&&sel.k==='c'?sel.id:'',n=TS.next,say=(id,t)=>
   if(!falta){say(null,'Já testaste tudo o que dava para testar. Vê o resumo no separador Diagnóstico.');return}
   say(falta.id,`Não há um próximo “seguro”: a energia ainda não foi confirmada até à entrada de ${falta.id}. Confirma primeiro os componentes antes dele, ou testa-o diretamente se já sabes que a energia lá chega.`)}
 const nmsgH=()=>nextMsg&&nextMsg.id===(sel&&sel.k==='c'?sel.id:'')?`<p class="warn nmsg">${esc(nextMsg.t)}</p>`:'';
+const qSw=(q,v)=>`<div class="qsw"><button class="sw3" role="switch" data-q3="${q}" data-s="${v||'x'}" aria-checked="${v==='sim'?'true':v==='nao'?'false':'mixed'}" aria-label="${v==='sim'?'Sim':v==='nao'?'Não':'Ainda não sei'}" title="${v?'Clica para trocar entre Sim e Não':'Ainda não respondeste: clica para dizer Sim (outra vez para Não)'}"><span class="sw-k"></span></button>${v?`<button class="qclr" data-q3="${q}" data-clr="1" title="Voltar a “não sei”" aria-label="Voltar a não sei">não sei</button>`:''}</div>`;
 const segB=v=>[['sim','Sim'],['nao','Não'],['','Não sei']].map(([k,l])=>`<button data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join('');
 const insp=$('insp');
 $('ffoot').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.dataset.act==='lprev')lessonGo(lstep-1);if(b.dataset.act==='lnext')lessonGo(lstep+1);$('insp').scrollTop=0});
 insp.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.la!==undefined){lessonAct(+b.dataset.la);return}if(b.dataset.act==='lprev'){lessonGo(lstep-1);return}if(b.dataset.act==='lnext'){lessonGo(lstep+1);return}
+  if(b.dataset.q3&&sel){nextMsg=null;const t=Tw(sel.id),q=b.dataset.q3;t[q]=b.dataset.clr?'':t[q]==='sim'?'nao':'sim';if(q==='chega'&&t.chega!=='sim')t.passa='';save();TS=testState();buildFlow();styleAll();renderAll();return}
   const g=b.closest('.seg');if(g&&sel){nextMsg=null;const t=Tw(sel.id),q=g.dataset.q;t[q]=b.dataset.v;if(q==='chega'&&b.dataset.v!=='sim')t.passa='';save();TS=testState();buildFlow();styleAll();renderAll();return}
   const act=b.dataset.act;
   if(act==='next'){irProximo();return}
