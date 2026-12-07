@@ -60,13 +60,14 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
   <div class="ib">
     <button class="ic" id="guardar" aria-label="Guardar"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-2z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg></button><span id="gstat" class="small" style="max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:6px"></span>
     <button class="ic" id="undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
-    <button class="ic" id="novo" title="Circuito novo (placa vazia)" aria-label="Circuito novo"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg></button>
-    <button class="ic" id="abrir" title="Abrir um circuito guardado (.json) · Ctrl+O" aria-label="Abrir circuito guardado"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1"/><path d="M3 7v10a2 2 0 0 0 2 2h12.5a2 2 0 0 0 1.9-1.4L21.8 12a1 1 0 0 0-1-1.3H8.2a2 2 0 0 0-1.9 1.4L3.5 19"/></svg></button>
-    <button class="ic" id="exemplo" title="Abrir o circuito de exemplo" aria-label="Circuito de exemplo"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 12h3l1.5-3 3 6 1.5-3H19"/></svg></button>
+    <div class="mwrap"><button class="ic mbtn" id="fmenu" aria-haspopup="menu" aria-expanded="false" aria-controls="fmenuL" title="Circuito: novo, abrir ou exemplos"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1"/><path d="M3 7v10a2 2 0 0 0 2 2h12.5a2 2 0 0 0 1.9-1.4L21.8 12a1 1 0 0 0-1-1.3H8.2a2 2 0 0 0-1.9 1.4L3.5 19"/></svg><svg class="car" viewBox="0 0 10 10" width="10" height="10"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="menu" id="fmenuL" role="menu" hidden>
+        <button role="menuitem" id="novo"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg><span>Circuito novo</span><span class="k">placa vazia</span></button>
+        <button role="menuitem" id="abrir"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1"/><path d="M3 7v10a2 2 0 0 0 2 2h12.5a2 2 0 0 0 1.9-1.4L21.8 12a1 1 0 0 0-1-1.3H8.2a2 2 0 0 0-1.9 1.4L3.5 19"/></svg><span>Abrir circuito guardado…</span><span class="k">Ctrl+O</span></button>
+        <div class="msep" role="separator"></div><div class="mlab">Exemplos</div>
+        <div id="exlist"></div>
+      </div></div>
     <span class="sep"></span>
-    <button class="ic" data-cam="3d" title="Vista 3D" aria-label="Vista 3D"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 8v8l9 5 9-5V8z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></button>
-    <button class="ic" data-cam="top" title="Ver de cima" aria-label="Ver de cima"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg></button>
-    <button class="ic" id="flip" title="Virar a placa (ver o lado das soldas)" aria-label="Virar placa"><svg class="i" viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4"/></svg></button>
     <button class="ic" id="tensoes" aria-pressed="true" aria-label="Etiquetas de tensão"><svg class="i" viewBox="0 0 24 24"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z"/><path d="m10 8-2 5h4l-2 5"/></svg></button>
     <span class="sep"></span>
     <button class="ic" id="painel" title="Mostrar / esconder a janela de informação" aria-label="Janela de informação"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8M8 16h5"/></svg></button>
@@ -99,6 +100,16 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .step.cur .sn{background:var(--cur);border-color:var(--cur);color:#15191b}
 .step.cur .st{font-weight:700}
 .step.cur::before{background:var(--ok)}
+.mwrap{position:relative;display:inline-flex}
+.mbtn{width:auto!important;display:inline-flex!important;flex-direction:row!important;align-items:center;padding:0 6px 0 8px;gap:2px}.mbtn .car{opacity:.7}.mbtn[aria-expanded=true]{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.menu{position:absolute;top:calc(100% + 6px);right:0;z-index:50;min-width:300px;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--panel);box-shadow:0 12px 32px #0004;display:flex;flex-direction:column}
+.menu[hidden]{display:none}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:6px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.menu button:hover,.menu button:focus-visible{background:color-mix(in srgb,var(--ink) 8%,transparent);outline:none}
+.menu button>span:first-of-type{flex:1}.menu .k{font-size:12px;color:var(--mute)}
+.msep{height:1px;background:var(--line);margin:6px 4px}.mlab{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding:4px 10px 2px}
+.vctl{position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:4;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 90%,transparent);box-shadow:0 4px 14px #0002}
+.vctl .ic{width:38px;height:38px}
 .tbox{display:inline-flex;align-items:center;gap:2px;padding:3px 6px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 92%,transparent)}
 .tbox .ic{width:38px;height:38px}.tbox .ic[aria-pressed=true]{background:var(--cur);color:#15191b}
 .tsp{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;font-weight:700;font-size:13px}
@@ -203,6 +214,11 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:v
     <div id="loading">A preparar a placa…</div>
     <div class="hint" id="hint"></div>
     <div class="legend" id="legend"></div>
+    <div class="vctl" id="vctl" role="group" aria-label="Vista da placa">
+      <button class="ic" data-cam="3d" title="Vista 3D" aria-label="Vista 3D"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 8v8l9 5 9-5V8z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></button>
+      <button class="ic" data-cam="top" title="Ver de cima" aria-label="Ver de cima"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg></button>
+      <button class="ic" id="flip" title="Virar a placa (ver o lado das soldas)" aria-label="Virar placa"><svg class="i" viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 4v4h-4M20 15a8 8 0 0 1-14 3l-2-2M4 20v-4h4"/></svg></button>
+    </div>
     <div class="float" id="float">
       <div class="frs" id="frs" role="separator" aria-orientation="vertical" aria-label="Alargar ou estreitar a janela" title="Arrasta para mudar a largura (duplo clique repõe)"></div>
       <div class="fh" id="fh"><span id="ftitle">Informação</span>
@@ -520,6 +536,619 @@ const PISCA={
   ],
   "testes": {}
 };
+const EXEMPLOS=[{
+  "formato": "rastreador-corrente",
+  "versao": 1,
+  "nome": "Dois LEDs em paralelo",
+  "placa": { "largura": 12.4, "altura": 7.4 },
+  "componentes": [
+    { "id": "V1", "tipo": "fonte", "x": -4.5, "y": 0, "rot": 90, "tensao": 9 },
+    { "id": "SW1", "tipo": "interruptor", "x": -3, "y": -2.5, "rot": 0, "ligado": true },
+    { "id": "F1", "tipo": "fusivel", "x": -1, "y": -2.5, "rot": 0, "corrente": 0.1 },
+    { "id": "R1", "tipo": "resistencia", "x": 2, "y": -2.5, "rot": 0, "valor": 470, "potencia": 0.25 },
+    { "id": "LED1", "tipo": "led", "x": 4, "y": -2.5, "rot": 0, "cor": "vermelho" },
+    { "id": "R2", "tipo": "resistencia", "x": 2, "y": 0, "rot": 0, "valor": 470, "potencia": 0.25 },
+    { "id": "LED2", "tipo": "led", "x": 4, "y": 0, "rot": 0, "cor": "amarelo" },
+    { "id": "W1", "tipo": "fio", "x": 0.5, "y": 2.5, "rot": 180 }
+  ],
+  "pistas": [
+    { "id": "P1", "pontos": [[-4.5, -0.9], [-4.5, -2.5], [-3.6, -2.5]], "inicio": { "comp": "V1", "pino": 0 }, "fim": { "comp": "SW1", "pino": 0 } },
+    { "id": "P2", "pontos": [[-2.4, -2.5], [-1.6, -2.5]], "inicio": { "comp": "SW1", "pino": 1 }, "fim": { "comp": "F1", "pino": 0 } },
+    { "id": "P3", "pontos": [[-0.4, -2.5], [0.5, -2.5], [1.4, -2.5]], "inicio": { "comp": "F1", "pino": 1 }, "fim": { "comp": "R1", "pino": 0 } },
+    { "id": "P4", "pontos": [[2.6, -2.5], [3.4, -2.5]], "inicio": { "comp": "R1", "pino": 1 }, "fim": { "comp": "LED1", "pino": 0 } },
+    { "id": "P5", "pontos": [[4.6, -2.5], [5.2, -2.5], [5.2, 0]], "inicio": { "comp": "LED1", "pino": 1 }, "fim": null },
+    { "id": "P6", "pontos": [[0.5, -2.5], [0.5, 0], [1.4, 0]], "inicio": null, "fim": { "comp": "R2", "pino": 0 } },
+    { "id": "P7", "pontos": [[2.6, 0], [3.4, 0]], "inicio": { "comp": "R2", "pino": 1 }, "fim": { "comp": "LED2", "pino": 0 } },
+    { "id": "P8", "pontos": [[4.6, 0], [5.2, 0], [5.2, 2.5], [1.4, 2.5]], "inicio": { "comp": "LED2", "pino": 1 }, "fim": { "comp": "W1", "pino": 0 } },
+    { "id": "P9", "pontos": [[-0.4, 2.5], [-4.5, 2.5], [-4.5, 0.9]], "inicio": { "comp": "W1", "pino": 1 }, "fim": { "comp": "V1", "pino": 1 } }
+  ],
+  "testes": {}
+},{
+  "formato": "rastreador-corrente",
+  "versao": 1,
+  "nome": "Pisca-pisca com dois transístores",
+  "placa": { "largura": 12.4, "altura": 7.4 },
+  "componentes": [
+    { "id": "V1", "tipo": "fonte", "x": -5.5, "y": 0, "rot": 90, "tensao": 9 },
+    { "id": "RC1", "tipo": "resistencia", "x": -3.5, "y": -2.2, "rot": 90, "valor": 470 },
+    { "id": "LED1", "tipo": "led", "x": -3.5, "y": -0.8, "rot": 90, "cor": "vermelho" },
+    { "id": "Q1", "tipo": "npn", "x": -3.5, "y": 1.2, "rot": 270, "beta": 100 },
+    { "id": "RB1", "tipo": "resistencia", "x": -4.5, "y": -0.6, "rot": 90, "valor": 22000 },
+    { "id": "RC2", "tipo": "resistencia", "x": 3.5, "y": -2.2, "rot": 90, "valor": 470 },
+    { "id": "LED2", "tipo": "led", "x": 3.5, "y": -0.8, "rot": 90, "cor": "verde" },
+    { "id": "Q2", "tipo": "npn", "x": 3.5, "y": 1.2, "rot": 270, "beta": 100 },
+    { "id": "RB2", "tipo": "resistencia", "x": 4.5, "y": -0.6, "rot": 90, "valor": 27000 },
+    { "id": "C1", "tipo": "condensador", "x": -2, "y": 0.25, "rot": 0, "capacitancia": 0.000047, "variante": "eletrolitico", "tensao_max": 16 },
+    { "id": "C2", "tipo": "condensador", "x": 2, "y": -0.1, "rot": 180, "capacitancia": 0.000047, "variante": "eletrolitico", "tensao_max": 16 },
+    { "id": "W1", "tipo": "fio", "x": -1, "y": 0.25, "rot": 90 }
+  ],
+  "pistas": [
+    { "id": "P1", "pontos": [[-5.5, -0.9], [-5.5, -3], [5, -3]], "inicio": { "comp": "V1", "pino": 0 }, "fim": null },
+    { "id": "P2", "pontos": [[-5.5, 0.9], [-5.5, 3], [5, 3]], "inicio": { "comp": "V1", "pino": 1 }, "fim": null },
+    { "id": "P3", "pontos": [[-3.5, -3], [-3.5, -2.8]], "inicio": null, "fim": { "comp": "RC1", "pino": 0 } },
+    { "id": "P4", "pontos": [[-3.5, -1.6], [-3.5, -1.4]], "inicio": { "comp": "RC1", "pino": 1 }, "fim": { "comp": "LED1", "pino": 0 } },
+    { "id": "P5", "pontos": [[-3.5, -0.2], [-3.5, 0.7]], "inicio": { "comp": "LED1", "pino": 1 }, "fim": { "comp": "Q1", "pino": 2 } },
+    { "id": "P6", "pontos": [[-3.5, 1.7], [-3.5, 3]], "inicio": { "comp": "Q1", "pino": 0 }, "fim": null },
+    { "id": "P7", "pontos": [[-4.5, -1.2], [-4.5, -3]], "inicio": { "comp": "RB1", "pino": 0 }, "fim": null },
+    { "id": "P8", "pontos": [[-4.5, 0], [-4.5, 1.2], [-3.5, 1.2]], "inicio": { "comp": "RB1", "pino": 1 }, "fim": { "comp": "Q1", "pino": 1 } },
+    { "id": "P9", "pontos": [[3.5, -3], [3.5, -2.8]], "inicio": null, "fim": { "comp": "RC2", "pino": 0 } },
+    { "id": "P10", "pontos": [[3.5, -1.6], [3.5, -1.4]], "inicio": { "comp": "RC2", "pino": 1 }, "fim": { "comp": "LED2", "pino": 0 } },
+    { "id": "P11", "pontos": [[3.5, -0.2], [3.5, 0.7]], "inicio": { "comp": "LED2", "pino": 1 }, "fim": { "comp": "Q2", "pino": 2 } },
+    { "id": "P12", "pontos": [[3.5, 1.7], [3.5, 3]], "inicio": { "comp": "Q2", "pino": 0 }, "fim": null },
+    { "id": "P13", "pontos": [[4.5, -1.2], [4.5, -3]], "inicio": { "comp": "RB2", "pino": 0 }, "fim": null },
+    { "id": "P14", "pontos": [[4.5, 0], [4.5, 1.2], [3.5, 1.2]], "inicio": { "comp": "RB2", "pino": 1 }, "fim": { "comp": "Q2", "pino": 1 } },
+    { "id": "P15", "pontos": [[-3.5, 0.25], [-2.6, 0.25]], "inicio": null, "fim": { "comp": "C1", "pino": 0 } },
+    { "id": "P16", "pontos": [[-1.4, 0.25], [1, 0.25], [1, 1.2], [3.5, 1.2]], "inicio": { "comp": "C1", "pino": 1 }, "fim": { "comp": "Q2", "pino": 1 } },
+    { "id": "P17", "pontos": [[3.5, -0.1], [2.6, -0.1]], "inicio": null, "fim": { "comp": "C2", "pino": 0 } },
+    { "id": "P18", "pontos": [[1.4, -0.1], [-1, -0.1], [-1, -0.65]], "inicio": { "comp": "C2", "pino": 1 }, "fim": { "comp": "W1", "pino": 0 } },
+    { "id": "P19", "pontos": [[-1, 1.15], [-1, 1.2], [-3.5, 1.2]], "inicio": { "comp": "W1", "pino": 1 }, "fim": { "comp": "Q1", "pino": 1 } }
+  ],
+  "testes": {}
+},{
+  "formato": "rastreador-corrente",
+  "versao": 1,
+  "nome": "Potenciómetro a regular um LED",
+  "componentes": [
+    {
+      "id": "V1",
+      "tipo": "fonte",
+      "x": -4.5,
+      "y": 0,
+      "rot": 90,
+      "tensao": 9
+    },
+    {
+      "id": "RV1",
+      "tipo": "pot",
+      "x": -1,
+      "y": -2,
+      "rot": 0,
+      "valor": 10000,
+      "posicao": 50
+    },
+    {
+      "id": "R1",
+      "tipo": "resistencia",
+      "x": 1,
+      "y": 0,
+      "rot": 0,
+      "valor": 220
+    },
+    {
+      "id": "LED1",
+      "tipo": "led",
+      "x": 3,
+      "y": 0,
+      "rot": 0,
+      "cor": "vermelho"
+    }
+  ],
+  "pistas": [
+    {
+      "id": "P1",
+      "pontos": [
+        [
+          -4.5,
+          -0.9
+        ],
+        [
+          -4.5,
+          -2
+        ],
+        [
+          -1.6,
+          -2
+        ]
+      ],
+      "inicio": {
+        "comp": "V1",
+        "pino": 0
+      },
+      "fim": {
+        "comp": "RV1",
+        "pino": 0
+      }
+    },
+    {
+      "id": "P2",
+      "pontos": [
+        [
+          -0.4,
+          -2
+        ],
+        [
+          -0.4,
+          -2.8
+        ],
+        [
+          5,
+          -2.8
+        ],
+        [
+          5,
+          2.5
+        ],
+        [
+          -4.5,
+          2.5
+        ],
+        [
+          -4.5,
+          0.9
+        ]
+      ],
+      "inicio": {
+        "comp": "RV1",
+        "pino": 2
+      },
+      "fim": {
+        "comp": "V1",
+        "pino": 1
+      }
+    },
+    {
+      "id": "P3",
+      "pontos": [
+        [
+          -1,
+          -2
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          0.4,
+          0
+        ]
+      ],
+      "inicio": {
+        "comp": "RV1",
+        "pino": 1
+      },
+      "fim": {
+        "comp": "R1",
+        "pino": 0
+      }
+    },
+    {
+      "id": "P4",
+      "pontos": [
+        [
+          1.6,
+          0
+        ],
+        [
+          2.4,
+          0
+        ]
+      ],
+      "inicio": {
+        "comp": "R1",
+        "pino": 1
+      },
+      "fim": {
+        "comp": "LED1",
+        "pino": 0
+      }
+    },
+    {
+      "id": "P5",
+      "pontos": [
+        [
+          3.6,
+          0
+        ],
+        [
+          3.6,
+          2.5
+        ]
+      ],
+      "inicio": {
+        "comp": "LED1",
+        "pino": 1
+      },
+      "fim": null
+    }
+  ]
+},{
+  "formato": "rastreador-corrente",
+  "versao": 1,
+  "nome": "Microfone, transístor e altifalante",
+  "componentes": [
+    {
+      "id": "V1",
+      "tipo": "fonte",
+      "x": -5,
+      "y": 0,
+      "rot": 90,
+      "tensao": 9
+    },
+    {
+      "id": "SPK1",
+      "tipo": "altifalante",
+      "x": 2,
+      "y": -1.8,
+      "rot": 90,
+      "impedancia": 8,
+      "potencia": 0.5
+    },
+    {
+      "id": "Q1",
+      "tipo": "npn",
+      "x": 2,
+      "y": 0.5,
+      "rot": 270,
+      "beta": 100
+    },
+    {
+      "id": "RB1",
+      "tipo": "resistencia",
+      "x": 0,
+      "y": -1.5,
+      "rot": 90,
+      "valor": 470000
+    },
+    {
+      "id": "C1",
+      "tipo": "condensador",
+      "x": -1.5,
+      "y": 0.5,
+      "rot": 180,
+      "capacitancia": 4.7e-05,
+      "variante": "eletrolitico",
+      "tensao_max": 16
+    },
+    {
+      "id": "MIC1",
+      "tipo": "microfone",
+      "x": -3,
+      "y": 1.5,
+      "rot": 90,
+      "nivel": 60,
+      "tom": "medio"
+    }
+  ],
+  "pistas": [
+    {
+      "id": "P1",
+      "pontos": [
+        [
+          -5,
+          -0.9
+        ],
+        [
+          -5,
+          -3
+        ],
+        [
+          4,
+          -3
+        ]
+      ],
+      "inicio": {
+        "comp": "V1",
+        "pino": 0
+      },
+      "fim": null
+    },
+    {
+      "id": "P2",
+      "pontos": [
+        [
+          -5,
+          0.9
+        ],
+        [
+          -5,
+          3
+        ],
+        [
+          4,
+          3
+        ]
+      ],
+      "inicio": {
+        "comp": "V1",
+        "pino": 1
+      },
+      "fim": null
+    },
+    {
+      "id": "P3",
+      "pontos": [
+        [
+          2,
+          -3
+        ],
+        [
+          2,
+          -2.5
+        ]
+      ],
+      "inicio": null,
+      "fim": {
+        "comp": "SPK1",
+        "pino": 0
+      }
+    },
+    {
+      "id": "P4",
+      "pontos": [
+        [
+          2,
+          -1.1
+        ],
+        [
+          2,
+          0
+        ]
+      ],
+      "inicio": {
+        "comp": "SPK1",
+        "pino": 1
+      },
+      "fim": {
+        "comp": "Q1",
+        "pino": 2
+      }
+    },
+    {
+      "id": "P5",
+      "pontos": [
+        [
+          2,
+          1
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "inicio": {
+        "comp": "Q1",
+        "pino": 0
+      },
+      "fim": null
+    },
+    {
+      "id": "P6",
+      "pontos": [
+        [
+          0,
+          -3
+        ],
+        [
+          0,
+          -2.1
+        ]
+      ],
+      "inicio": null,
+      "fim": {
+        "comp": "RB1",
+        "pino": 0
+      }
+    },
+    {
+      "id": "P7",
+      "pontos": [
+        [
+          0,
+          -0.9
+        ],
+        [
+          0,
+          0.5
+        ],
+        [
+          2,
+          0.5
+        ]
+      ],
+      "inicio": {
+        "comp": "RB1",
+        "pino": 1
+      },
+      "fim": {
+        "comp": "Q1",
+        "pino": 1
+      }
+    },
+    {
+      "id": "P8",
+      "pontos": [
+        [
+          -0.9,
+          0.5
+        ],
+        [
+          0,
+          0.5
+        ]
+      ],
+      "inicio": {
+        "comp": "C1",
+        "pino": 0
+      },
+      "fim": null
+    },
+    {
+      "id": "P9",
+      "pontos": [
+        [
+          -2.1,
+          0.5
+        ],
+        [
+          -3,
+          0.5
+        ],
+        [
+          -3,
+          0.9
+        ]
+      ],
+      "inicio": {
+        "comp": "C1",
+        "pino": 1
+      },
+      "fim": {
+        "comp": "MIC1",
+        "pino": 0
+      }
+    },
+    {
+      "id": "P10",
+      "pontos": [
+        [
+          -3,
+          2.1
+        ],
+        [
+          -3,
+          3
+        ]
+      ],
+      "inicio": {
+        "comp": "MIC1",
+        "pino": 1
+      },
+      "fim": null
+    }
+  ]
+},{
+  "formato": "rastreador-corrente",
+  "versao": 1,
+  "nome": "Motor pequeno com interruptor",
+  "componentes": [
+    {
+      "id": "V1",
+      "tipo": "fonte",
+      "x": -3,
+      "y": 0,
+      "rot": 90,
+      "tensao": 3
+    },
+    {
+      "id": "SW1",
+      "tipo": "interruptor",
+      "x": -0.5,
+      "y": -2,
+      "rot": 0,
+      "ligado": true
+    },
+    {
+      "id": "M1",
+      "tipo": "motor",
+      "x": 2,
+      "y": 0,
+      "rot": 90,
+      "nominal": 3,
+      "carga": "livre"
+    }
+  ],
+  "pistas": [
+    {
+      "id": "P1",
+      "pontos": [
+        [
+          -3,
+          -0.9
+        ],
+        [
+          -3,
+          -2
+        ],
+        [
+          -1.1,
+          -2
+        ]
+      ],
+      "inicio": {
+        "comp": "V1",
+        "pino": 0
+      },
+      "fim": {
+        "comp": "SW1",
+        "pino": 0
+      }
+    },
+    {
+      "id": "P2",
+      "pontos": [
+        [
+          0.1,
+          -2
+        ],
+        [
+          2,
+          -2
+        ],
+        [
+          2,
+          -0.6
+        ]
+      ],
+      "inicio": {
+        "comp": "SW1",
+        "pino": 1
+      },
+      "fim": {
+        "comp": "M1",
+        "pino": 0
+      }
+    },
+    {
+      "id": "P3",
+      "pontos": [
+        [
+          2,
+          0.6
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          -3,
+          2
+        ],
+        [
+          -3,
+          0.9
+        ]
+      ],
+      "inicio": {
+        "comp": "M1",
+        "pino": 1
+      },
+      "fim": {
+        "comp": "V1",
+        "pino": 1
+      }
+    }
+  ]
+}];
 /* ===== APP: estado, 3D, editor e painéis ===== */
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1326,7 +1955,16 @@ $('undo').addEventListener('click',doUndo);
   const apply=()=>{document.documentElement.dataset.theme=t;const b=$('tema'),l=t==='dark'?'Mudar para o tema claro':'Mudar para o tema escuro';b.innerHTML=IC[t];b.title=l;b.setAttribute('aria-label',l);try{localStorage.setItem('rastreador-tema',t)}catch(e){}};
   apply();$('tema').addEventListener('click',()=>{t=t==='dark'?'light':'dark';apply()})}
 $('novo').addEventListener('click',()=>{if(mode==='aprender')setMode('editar');trocarCircuito();snap();circ=normalizar({nome:'Circuito novo',componentes:[{id:'V1',tipo:'fonte',x:-4.5,y:0,rot:90,tensao:9}]}).circ;sel=null;mode='editar';setTool('sel');changed()});
-$('exemplo').addEventListener('click',()=>{if(mode==='aprender')setMode('testar');trocarCircuito();snap();circ=normalizar(EXEMPLO).circ;sel=null;changed()});
+/* menu do circuito: novo, abrir, exemplos */
+{const B=$('fmenu'),L=$('fmenuL'),EXI='<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 12h3l1.5-3 3 6 1.5-3H19"/></svg>';
+  $('exlist').innerHTML=EXEMPLOS.map((e,i)=>`<button role="menuitem" data-ex="${i}">${EXI}<span>${esc(e.nome)}</span></button>`).join('');
+  const abre=v=>{L.hidden=!v;B.setAttribute('aria-expanded',String(v));if(v)L.querySelector('button').focus()};
+  B.addEventListener('click',e=>{e.stopPropagation();abre(L.hidden)});
+  L.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;abre(false);const ex=b.dataset.ex;
+    if(ex!==undefined){if(mode==='aprender')setMode('editar');trocarCircuito();snap();tClear();circ=normalizar(EXEMPLOS[+ex]).circ;sel=null;changed()}});
+  document.addEventListener('click',e=>{if(!L.hidden&&!e.target.closest('.mwrap'))abre(false)});
+  L.addEventListener('keydown',e=>{const it=[...L.querySelectorAll('button')],k=it.indexOf(document.activeElement);
+    if(e.key==='Escape'){abre(false);B.focus()}else if(e.key==='ArrowDown'){e.preventDefault();it[(k+1)%it.length].focus()}else if(e.key==='ArrowUp'){e.preventDefault();it[(k-1+it.length)%it.length].focus()}})}
 applyFloat();setTool('sel');changed();
 
 }

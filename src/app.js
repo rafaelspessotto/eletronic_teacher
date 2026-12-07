@@ -804,5 +804,14 @@ $('undo').addEventListener('click',doUndo);
   const apply=()=>{document.documentElement.dataset.theme=t;const b=$('tema'),l=t==='dark'?'Mudar para o tema claro':'Mudar para o tema escuro';b.innerHTML=IC[t];b.title=l;b.setAttribute('aria-label',l);try{localStorage.setItem('rastreador-tema',t)}catch(e){}};
   apply();$('tema').addEventListener('click',()=>{t=t==='dark'?'light':'dark';apply()})}
 $('novo').addEventListener('click',()=>{if(mode==='aprender')setMode('editar');trocarCircuito();snap();circ=normalizar({nome:'Circuito novo',componentes:[{id:'V1',tipo:'fonte',x:-4.5,y:0,rot:90,tensao:9}]}).circ;sel=null;mode='editar';setTool('sel');changed()});
-$('exemplo').addEventListener('click',()=>{if(mode==='aprender')setMode('testar');trocarCircuito();snap();circ=normalizar(EXEMPLO).circ;sel=null;changed()});
+/* menu do circuito: novo, abrir, exemplos */
+{const B=$('fmenu'),L=$('fmenuL'),EXI='<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 12h3l1.5-3 3 6 1.5-3H19"/></svg>';
+  $('exlist').innerHTML=EXEMPLOS.map((e,i)=>`<button role="menuitem" data-ex="${i}">${EXI}<span>${esc(e.nome)}</span></button>`).join('');
+  const abre=v=>{L.hidden=!v;B.setAttribute('aria-expanded',String(v));if(v)L.querySelector('button').focus()};
+  B.addEventListener('click',e=>{e.stopPropagation();abre(L.hidden)});
+  L.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;abre(false);const ex=b.dataset.ex;
+    if(ex!==undefined){if(mode==='aprender')setMode('editar');trocarCircuito();snap();tClear();circ=normalizar(EXEMPLOS[+ex]).circ;sel=null;changed()}});
+  document.addEventListener('click',e=>{if(!L.hidden&&!e.target.closest('.mwrap'))abre(false)});
+  L.addEventListener('keydown',e=>{const it=[...L.querySelectorAll('button')],k=it.indexOf(document.activeElement);
+    if(e.key==='Escape'){abre(false);B.focus()}else if(e.key==='ArrowDown'){e.preventDefault();it[(k+1)%it.length].focus()}else if(e.key==='ArrowUp'){e.preventDefault();it[(k-1+it.length)%it.length].focus()}})}
 applyFloat();setTool('sel');changed();
