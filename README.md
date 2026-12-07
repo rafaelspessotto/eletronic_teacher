@@ -11,7 +11,7 @@ Abre o `index.html` no Chrome ou no Edge. Não precisa de instalação, mas prec
 
 ## Componentes
 
-Fonte DC, resistência, LED, díodo, condensador eletrolítico e cerâmico, interruptor, botão de pressão, fusível, lâmpada, fio, motor DC, microfone, altifalante, potenciómetro e transístor NPN (estes dois com três pernas). O potenciómetro roda-se com um deslizador no painel e a placa atualiza enquanto se arrasta; há um exemplo em [`exemplos/potenciometro-led.json`](exemplos/potenciometro-led.json).
+Fonte DC, resistência, LED, díodo, condensador eletrolítico e cerâmico, interruptor, botão de pressão, fusível, lâmpada, fio, motor DC, texto na placa (serigrafia), microfone, altifalante, potenciómetro e transístor NPN (estes dois com três pernas). O potenciómetro roda-se com um deslizador no painel e a placa atualiza enquanto se arrasta; há um exemplo em [`exemplos/potenciometro-led.json`](exemplos/potenciometro-led.json).
 
 ## Simulação no tempo
 

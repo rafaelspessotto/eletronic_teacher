@@ -15,7 +15,7 @@ let AC=null,master=null,osc=null,og=null,soundOn=true,spkS={},micLvl={},micErr='
 let sigCirc=null,sigs={};const sigOf=c=>{const o={...c};delete o.queimado;if(c.tipo==='fio')delete o.cor;return JSON.stringify(o)};
 function limparRespostas(){if(sigCirc!==circ){sigCirc=circ;sigs={};for(const c of circ.componentes)sigs[c.id]=sigOf(c);return}
   const n={};for(const c of circ.componentes){const g=sigOf(c);n[c.id]=g;if(sigs[c.id]!==undefined&&sigs[c.id]!==g&&circ.testes&&circ.testes[c.id]){const t=circ.testes[c.id];if(t.chega||t.passa){t.chega='';t.passa=''}}}sigs=n}
-function changed(){sincronizar(circ);if(mode!=='aprender')limparRespostas();for(const c of circ.componentes)if(c.tipo!=='fio'&&npins(c)===2)cortarPista(c);sincronizar(circ);if(sel&&!(sel.k==='c'?byId(sel.id):circ.pistas.some(p=>p.id===sel.id)))sel=null;for(const c of circ.componentes)delete c.queimado;const so=()=>tState.t>0?{dt:DT,vc:tState.vc,st:tState.st,t:tState.t,mic:micLvl}:{};sim=simular(circ,so());for(let k=0;k<8;k++){const q=circ.componentes.filter(c=>sim.comp[c.id]&&sim.comp[c.id].queima);if(!q.length)break;q.forEach(c=>{c.queimado=true});sim=simular(circ,so())}TS=testState();save();build();renderAll()}
+function changed(){sincronizar(circ);if(mode!=='aprender')limparRespostas();for(const c of circ.componentes)if(c.tipo!=='fio'&&npins(c)===2)cortarPista(c);sincronizar(circ);if(sel&&!(sel.k==='c'?byId(sel.id):sel.k==='t'?byTx(sel.id):circ.pistas.some(p=>p.id===sel.id)))sel=null;for(const c of circ.componentes)delete c.queimado;const so=()=>tState.t>0?{dt:DT,vc:tState.vc,st:tState.st,t:tState.t,mic:micLvl}:{};sim=simular(circ,so());for(let k=0;k<8;k++){const q=circ.componentes.filter(c=>sim.comp[c.id]&&sim.comp[c.id].queima);if(!q.length)break;q.forEach(c=>{c.queimado=true});sim=simular(circ,so())}TS=testState();save();build();renderAll()}
 function doUndo(){if(mode==='aprender'||!undo.length)return;circ=normalizar(JSON.parse(undo.pop())).circ;changed()}
 
 /* ---------- lógica de teste ---------- */
@@ -111,8 +111,17 @@ function perigo(c,r){if(!r)return null;
 function tagText(c){const n=circ.testes&&circ.testes[c.id]&&circ.testes[c.id].nota?' ✎':'';return tagText0(c)+n}
 function tagText0(c){switch(c.tipo){case'fonte':return`${c.id} · ${fmt(c.tensao)} V`;case'resistencia':return`${c.id} · ${fmtOhm(c.valor)}`;case'pot':return`${c.id} · ${fmtOhm(c.valor)} · ${Math.round(c.posicao)}%`;case'altifalante':return`${c.id} · ${fmt(c.impedancia)} Ω`;case'motor':return sim&&sim.comp[c.id]?`${c.id} · ${fmt(Math.abs(sim.comp[c.id].rpm||0),0)} rpm`:c.id;case'condensador':return`${c.id} · ${fmtF(c.capacitancia)}`;
   case'fusivel':return sim&&sim.comp[c.id]&&sim.comp[c.id].blown?`${c.id} · queimado!`:`${c.id} · ${fmtI(c.corrente)}`;default:return c.id}}
-function silk(t){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#f2f2ea';g.font='800 64px Archivo, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,32,36);
+const silkCol=()=>['branco','amarelo'].includes(circ.placa.cor)?'#1b1b1b':'#f2f2ea';
+function silk(t){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle=silkCol();g.font='800 64px Archivo, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,32,36);
   const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(.46,.46),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.renderOrder=1;return m}
+/* texto impresso na placa (serigrafia) */
+function textoMesh(t,on){const fs=96,c=document.createElement('canvas'),g=c.getContext('2d');g.font=`800 ${fs}px Archivo, sans-serif`;const w=Math.max(40,Math.ceil(g.measureText(t.texto||' ').width)+24);
+  c.width=w;c.height=fs*1.35;g.font=`800 ${fs}px Archivo, sans-serif`;g.fillStyle=on?'#f5c400':silkCol();g.textBaseline='middle';g.textAlign='center';g.fillText(t.texto,w/2,c.height/2+4);
+  if(on){g.strokeStyle='#f5c400';g.lineWidth=6;g.setLineDash([14,10]);g.strokeRect(3,3,w-6,c.height-6)}
+  const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=4;const h=t.tamanho,ww=h*w/c.height;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(ww,h),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false}));mesh.rotation.x=-Math.PI/2;mesh.rotation.z=-(t.rot||0)*Math.PI/180;mesh.position.set(t.x,.006,t.y);mesh.renderOrder=1;mesh.userData.texto=t.id;return mesh}
+const byTx=id=>(circ.textos||[]).find(t=>t.id===id);
+function novoTexto(x,z){let n=1;while(byTx('T'+n))n++;return{id:'T'+n,texto:'Texto',x:r2(grid(x)),y:r2(grid(z)),rot:0,tamanho:.5}}
 function rbox(w,d,h,r){const sh=new THREE.Shape(),x=-w/2,y=-d/2;sh.moveTo(x+r,y);sh.lineTo(x+w-r,y);sh.quadraticCurveTo(x+w,y,x+w,y+r);sh.lineTo(x+w,y+d-r);sh.quadraticCurveTo(x+w,y+d,x+w-r,y+d);
   sh.lineTo(x+r,y+d);sh.quadraticCurveTo(x,y+d,x,y+d-r);sh.lineTo(x,y+r);sh.quadraticCurveTo(x,y,x+r,y);
   const geo=new THREE.ExtrudeGeometry(sh,{depth:h,bevelEnabled:true,bevelSize:.025,bevelThickness:.025,bevelSegments:3,curveSegments:8});geo.rotateX(-Math.PI/2);return geo}
@@ -182,7 +191,8 @@ function makeComp(c,r){const g=new THREE.Group(),h=TYPES[c.tipo].half;g.position
   return{g,halo,lit}}
 let spk3d={},mot3d={};
 function build(){clearBoard();pick=[];comp3d={};trace3d={};traceLbl={};spk3d={};mot3d={};
-  pcb.scale.set(circ.placa.largura,1,circ.placa.altura);{const d=circ.placa.largura+'x'+circ.placa.altura;if(d!==lastDims){const first=!lastDims;lastDims=d;if(!first||camF()>1.05)fitCam(false)}}
+  pcb.scale.set(circ.placa.largura,1,circ.placa.altura);pcb.material.color.setHex(PLACA_CORES[circ.placa.cor]||PLACA_CORES.verde);
+  for(const t of circ.textos||[]){const tm=textoMesh(t,sel&&sel.k==='t'&&sel.id===t.id);board.add(tm);pick.push(tm)}{const d=circ.placa.largura+'x'+circ.placa.altura;if(d!==lastDims){const first=!lastDims;lastDims=d;if(!first||camF()>1.05)fitCam(false)}}
   for(const c of circ.componentes){const o=makeComp(c,sim.comp[c.id]);comp3d[c.id]=o;pick.push(o.g)}
   for(const t of circ.pistas){const sel_=sel&&sel.k==='p'&&sel.id===t.id;const hlp=mode==='aprender'&&LHL.p.has(t.id);const mat=M(sel_?0xffe08a:hlp?0xffc21a:0xc98a3c,{metalness:.6,roughness:.35});trace3d[t.id]=mat;let best=null,bl=-1;
     for(let i=1;i<t.pontos.length;i++){const a=V3(t.pontos[i-1][0],t.pontos[i-1][1],.012),b=V3(t.pontos[i][0],t.pontos[i][1],.012),d=a.distanceTo(b);if(d<1e-4)continue;
@@ -214,7 +224,7 @@ function styleAll(){const test=mode==='placa';
 /* ---------- interação ---------- */
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 function setPtr(e){const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,cam)}
-function hit(e){setPtr(e);const h=ray.intersectObjects(pick,true).find(i=>!i.object.isSprite);if(!h)return null;let o=h.object;if(o.userData.trace)return{k:'p',id:o.userData.trace};
+function hit(e){setPtr(e);const h=ray.intersectObjects(pick,true).find(i=>!i.object.isSprite);if(!h)return null;let o=h.object;if(o.userData.trace)return{k:'p',id:o.userData.trace};if(o.userData.texto)return{k:'t',id:o.userData.texto};
   while(o&&!o.userData.id)o=o.parent;return o?{k:'c',id:o.userData.id}:null}
 /* no modo pista, se o rato estiver em cima de um componente, usa o ponto do componente (e não o da placa por trás dele) */
 function pistaPt(e){setPtr(e);const h=ray.intersectObjects(pick,true).find(i=>!i.object.isSprite&&!i.object.userData.trace);return h?[h.point.x,h.point.z]:planePt(e)}
@@ -248,9 +258,9 @@ function finish(ref,seg1){const d=drawing;drawing=null;prevLine.visible=false;
     edit(()=>{juntar(d.seg0,d.pts[0]);juntar(seg1,d.pts[d.pts.length-1]);circ.pistas.push({id:'P'+n,pontos:d.pts,inicio:d.inicio,fim:ref})})}hintUpdate()}
 let down=null,drag=null;
 renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};tip.style.display='none';
-  if(mode==='placa'&&!flipTo&&tool==='sel'&&e.button===0){const h=hit(e);if(h&&h.k==='c'){drag={id:h.id,moved:false};ctr.enabled=false}}});
+  if(mode==='placa'&&!flipTo&&tool==='sel'&&e.button===0){const h=hit(e);if(h&&(h.k==='c'||h.k==='t')){drag={id:h.id,k:h.k,moved:false};ctr.enabled=false}}});
 renderer.domElement.addEventListener('pointermove',e=>{
-  if(drag){const p=planePt(e);if(!p)return;const c=byId(drag.id),nx=r2(grid(p[0])),nz=r2(grid(p[1]));if(nx!==c.x||nz!==c.y){if(!drag.moved){snap();drag.moved=true}c.x=nx;c.y=nz;changed()}return}
+  if(drag){const p=planePt(e);if(!p)return;const c=drag.k==='t'?byTx(drag.id):byId(drag.id),nx=r2(grid(p[0])),nz=r2(grid(p[1]));if(nx!==c.x||nz!==c.y){if(!drag.moved){snap();drag.moved=true}c.x=nx;c.y=nz;changed()}return}
   if(mode==='placa'&&!flipTo&&tool!=='sel'){const p=planePt(e);if(!p)return;let s=snapAt(p[0],p[1]);
     if(tool==='pista'){ortho=e.shiftKey;const q=pistaPt(e);if(q){s=snapAt(q[0],q[1])}ring.visible=!!(s.ref||s.onV);ring.position.set(s.p[0],.12,s.p[1]);showPreview(s.p);ghost.visible=false}
     else{ghost.visible=true;ghost.position.set(r2(grid(p[0])),.2,r2(grid(p[1])));ring.visible=false}renderer.domElement.style.cursor='crosshair';return}
@@ -258,7 +268,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
   const h=hit(e);renderer.domElement.style.cursor=h?'pointer':'grab';showTip(h,e)});
 renderer.domElement.addEventListener('pointerleave',()=>{tip.style.display='none'});
 renderer.domElement.addEventListener('pointerup',e=>{if(!down&&!drag)return;const moved=down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>6;down=null;
-  if(drag){const d=drag;drag=null;ctr.enabled=true;if(!d.moved){sel={k:'c',id:d.id};changed()}else if(cortarPista(byId(d.id)))changed();return}
+  if(drag){const d=drag;drag=null;ctr.enabled=true;if(!d.moved){sel={k:d.k,id:d.id};changed()}else if(d.k==='c'&&cortarPista(byId(d.id)))changed();return}
   if(moved||e.button!==0)return;
   if(mode==='placa'&&!flipTo&&tool==='pista'){ortho=e.shiftKey;const p=pistaPt(e);if(p)addPoint(snapAt(p[0],p[1]));return}
   if(mode==='placa'&&!flipTo&&PI[tool]){const p=planePt(e);if(!p)return;const k=tool;setTool('sel');placeComp(k,p[0],p[1]);return}
@@ -278,9 +288,9 @@ addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,text
   if(e.key==='Escape'){if(drawing){drawing=null;prevLine.visible=false;hintUpdate()}else setTool('sel')}
   if(e.key==='Enter'&&drawing)finish(null);
   if((e.key==='Delete'||e.key==='Backspace')&&sel)apagar();
-  if((e.key==='r'||e.key==='R')&&sel&&sel.k==='c')rodar()});
-function apagar(){const s=sel;sel=null;edit(()=>{if(s.k==='c'){circ.componentes=circ.componentes.filter(c=>c.id!==s.id);delete circ.testes[s.id]}else circ.pistas=circ.pistas.filter(p=>p.id!==s.id)})}
-function rodar(){const c=byId(sel.id);edit(()=>{c.rot=((c.rot||0)+90)%360;cortarPista(c)})}
+  if((e.key==='r'||e.key==='R')&&sel&&(sel.k==='c'||sel.k==='t'))rodar()});
+function apagar(){const s=sel;sel=null;edit(()=>{if(s.k==='t'){circ.textos=circ.textos.filter(t=>t.id!==s.id)}else if(s.k==='c'){circ.componentes=circ.componentes.filter(c=>c.id!==s.id);delete circ.testes[s.id]}else circ.pistas=circ.pistas.filter(p=>p.id!==s.id)})}
+function rodar(){if(sel.k==='t'){const t=byTx(sel.id);edit(()=>{t.rot=((t.rot||0)+90)%360});return}const c=byId(sel.id);edit(()=>{c.rot=((c.rot||0)+90)%360;cortarPista(c)})}
 
 /* vistas */
 let camTo=null,flipTo=0;
@@ -322,14 +332,15 @@ const SYM={
  altifalante:'<path d="M2 19h26M2 19M28 13h8v12h-8zM36 13l10-10v32l-10-10"/><path d="M52 12q5 7 0 14M57 8q8 11 0 22"/>',
  pot:'<path d="M2 19h14l3.7-8 7.4 16 7.4-16 7.4 16 7.3-16 7.4 16 3.4-8H74M38 0v7"/><path class="fill" d="M38 11l-4.5-6h9z"/>',
  npn:'<circle cx="44" cy="19" r="16"/><path d="M2 19h30M32 9v20M32 14l14-8V1M32 24l14 8v5"/><path class="fill" d="M46 32l-7-.5 3.5-5z"/>',
+ texto:'<path d="M14 30 24 8l10 22M17.5 23h13M46 16q4-3 9-1 3 1 3 5v10M58 22q-8-2-12 1-3 3 0 6 4 3 12-2"/>',
  fio:'<path d="M6 19Q38 -2 70 19"/><circle class="fill" cx="6" cy="19" r="3"/><circle class="fill" cx="70" cy="19" r="3"/>'};
 const PIL=[{k:'fonte',tipo:'fonte',label:'Fonte DC'},{k:'resistencia',tipo:'resistencia',label:'Resistência'},{k:'led',tipo:'led',label:'LED'},{k:'diodo',tipo:'diodo',label:'Díodo'},
  {k:'cond_e',tipo:'condensador',props:{variante:'eletrolitico'},label:'Condensador eletrolítico'},{k:'cond_c',tipo:'condensador',props:{variante:'ceramico',capacitancia:100e-9,tensao_max:50},label:'Condensador cerâmico'},
- {k:'interruptor',tipo:'interruptor',label:'Interruptor'},{k:'botao',tipo:'botao',label:'Botão de pressão'},{k:'fusivel',tipo:'fusivel',label:'Fusível'},{k:'lampada',tipo:'lampada',label:'Lâmpada'},{k:'pot',tipo:'pot',label:'Potenciómetro'},{k:'motor',tipo:'motor',label:'Motor DC'},{k:'microfone',tipo:'microfone',label:'Microfone'},{k:'altifalante',tipo:'altifalante',label:'Altifalante'},{k:'npn',tipo:'npn',label:'Transístor NPN'},{k:'fio',tipo:'fio',label:'Fio / jumper'}];
+ {k:'interruptor',tipo:'interruptor',label:'Interruptor'},{k:'botao',tipo:'botao',label:'Botão de pressão'},{k:'fusivel',tipo:'fusivel',label:'Fusível'},{k:'lampada',tipo:'lampada',label:'Lâmpada'},{k:'pot',tipo:'pot',label:'Potenciómetro'},{k:'motor',tipo:'motor',label:'Motor DC'},{k:'microfone',tipo:'microfone',label:'Microfone'},{k:'altifalante',tipo:'altifalante',label:'Altifalante'},{k:'npn',tipo:'npn',label:'Transístor NPN'},{k:'fio',tipo:'fio',label:'Fio / jumper'},{k:'texto',tipo:'texto',label:'Texto'}];
 const PI=Object.fromEntries(PIL.map(p=>[p.k,p]));
 $('pgrid').innerHTML=PIL.map(p=>`<button class="pi" data-k="${p.k}" title="Arrasta para a placa"><svg viewBox="0 0 76 38" aria-hidden="true">${SYM[p.k]}</svg>${esc(p.label)}</button>`).join('');
-function ghostFor(k){const h=TYPES[PI[k].tipo].half;ghost.scale.set((2*h+.2)/1.4,1,1)}
-function placeComp(k,x,z){const it=PI[k];edit(()=>{const c={id:novoId(circ,it.tipo),tipo:it.tipo,x:r2(grid(x)),y:r2(grid(z)),rot:0,...TYPES[it.tipo].def,...(it.props||{})};circ.componentes.push(c);sel={k:'c',id:c.id};cortarPista(c)})}
+function ghostFor(k){const h=k==='texto'?.6:TYPES[PI[k].tipo].half;ghost.scale.set((2*h+.2)/1.4,1,1)}
+function placeComp(k,x,z){if(k==='texto'){edit(()=>{const t=novoTexto(x,z);circ.textos=circ.textos||[];circ.textos.push(t);sel={k:'t',id:t.id}});setTimeout(()=>{const i=$('txin');if(i){i.focus();i.select()}},50);return}const it=PI[k];edit(()=>{const c={id:novoId(circ,it.tipo),tipo:it.tipo,x:r2(grid(x)),y:r2(grid(z)),rot:0,...TYPES[it.tipo].def,...(it.props||{})};circ.componentes.push(c);sel={k:'c',id:c.id};cortarPista(c)})}
 /* se as duas pernas ficam em cima do mesmo troço de pista, corta a pista entre elas (o componente fica em série) */
 function onSeg(p,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],L2=dx*dx+dz*dz;if(L2<1e-6)return null;const u=((p[0]-a[0])*dx+(p[1]-a[1])*dz)/L2;if(u<-.001||u>1.001)return null;return Math.hypot(a[0]+u*dx-p[0],a[1]+u*dz-p[1])<.03?u:null}
 function cortarPista(c){const P=[0,1].map(i=>pinPos(c,i).map(r2));
@@ -376,6 +387,7 @@ $('fmin').addEventListener('click',()=>{flState.min=!flState.min;applyFloat()});
 $('fclose').addEventListener('click',()=>{flState.hidden=true;applyFloat();renderToolbar()});
 $('painel').addEventListener('click',()=>{flState.hidden=!flState.hidden;if(!flState.hidden)flState.min=false;applyFloat();renderToolbar()});
 let fdrag=null;
+$('fnext').addEventListener('click',()=>{irProximo();$('insp').scrollTop=0});
 $('fh').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;fdrag={x:e.clientX,y:e.clientY,ox:flState.x,oy:flState.y};$('fh').setPointerCapture(e.pointerId)});
 $('fh').addEventListener('pointermove',e=>{if(!fdrag)return;flState.x=fdrag.ox+e.clientX-fdrag.x;flState.y=fdrag.oy+e.clientY-fdrag.y;clampFloat()});
 $('fh').addEventListener('pointerup',()=>{if(fdrag){fdrag=null;applyFloat()}});
@@ -441,10 +453,14 @@ const tx=(s,c)=>s.replace(/\{Z\}/g,c.tipo==='altifalante'?fmt(c.impedancia):'').
 let lastSelKey='';
 let rpKey='';
 function renderPanel(){const P=$('insp'),k=mode+'|'+(sel?sel.k+sel.id:'')+'|'+(mode==='aprender'?lstep:''),top=P.scrollTop;renderPanel0();P.scrollTop=k===rpKey?top:0;rpKey=k}
-function renderPanel0(){const P=$('insp');FL.classList.remove('wide','tall','big');FL.style.height='';clampFloat();$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
-  $('ftitle').textContent=!sel?'Como usar a placa':sel.k==='p'?'Pista '+sel.id:`${sel.id} · ${byId(sel.id)?TYPES[byId(sel.id).tipo].nome:''}`;
+function renderPanel0(){const P=$('insp');$('fnext').hidden=mode!=='placa';FL.classList.remove('wide','tall','big');FL.style.height='';clampFloat();$('ffoot').hidden=true;if(mode==='aprender'){$('ftitle').textContent=`Aprender · ${lstep+1}/${STEPS.length}`;renderLesson(P);return}const key=sel?sel.k+sel.id:'';if(key&&key!==lastSelKey&&flState.hidden){flState.hidden=false;applyFloat();renderToolbar()}lastSelKey=key;
+  $('ftitle').textContent=!sel?'Como usar a placa':sel.k==='t'?'Texto '+sel.id:sel.k==='p'?'Pista '+sel.id:`${sel.id} · ${byId(sel.id)?TYPES[byId(sel.id).tipo].nome:''}`;
   if(!sel){P.innerHTML=`<div class="empty"><div class="tag">Montar</div><ol><li>Arrasta componentes da gaveta (à direita) para a placa; com “Pista” ligas os pinos.</li><li>Clica num componente para mudar os valores, rodá-lo ou apagá-lo.</li></ol>
-    <div class="tag">Testar (procurar avarias)</div><ol><li>Começa pela fonte de energia: mede se tem tensão.</li><li>Segue o caminho: o componente laranja é o próximo a testar.</li><li>Em cada um, responde: a energia chega? E passa para o outro lado?</li><li>Onde a energia chega mas não passa, encontraste o problema.</li></ol><button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>${placaHTML()}`;return}
+    <div class="tag">Testar (procurar avarias)</div><ol><li>Começa pela fonte de energia: mede se tem tensão.</li><li>Segue o caminho: o componente laranja é o próximo a testar.</li><li>Em cada um, responde: a energia chega? E passa para o outro lado?</li><li>Onde a energia chega mas não passa, encontraste o problema.</li><li>A seta → no canto desta janela leva-te ao próximo componente a testar.</li></ol>${nmsgH()}</div>${placaHTML()}`;return}
+  if(sel.k==='t'){const t=byTx(sel.id);P.innerHTML=`<div><div class="tag">Texto na placa · arrasta para mover</div></div><p>Texto impresso na placa (a “serigrafia”), como os nomes e avisos das placas reais. Não conduz eletricidade.</p>
+    <label class="f">Texto<input id="txin" value="${esc(t.texto)}" maxlength="60"></label>
+    <div><div class="tag" style="margin-bottom:6px">Tamanho</div><div class="chipset">${[[.3,'Pequeno'],[.5,'Normal'],[.8,'Grande'],[1.3,'Enorme']].map(([v,n])=>`<button data-txs="${v}" aria-pressed="${t.tamanho===v}">${n}</button>`).join('')}</div></div>
+    <div class="row"><button class="btn" data-act="rot">Rodar 90°</button><button class="btn danger" data-act="del">Apagar</button></div>`;return}
   if(sel.k==='p'){const t=circ.pistas.find(p=>p.id===sel.id),ss=sim.segs.filter(s=>s.trace===t.id),i=ss.reduce((m,s)=>Math.max(m,Math.abs(s.i)),0);
     const lig=r=>r?`${esc(r.comp)} · pino ${esc(TYPES[byId(r.comp).tipo].pinos[r.pino])}`:'ponta livre / junção';
     P.innerHTML=`<div><div class="tag">Pista</div></div><p>Um caminho de cobre: tudo o que está ligado a ela tem a mesma tensão.${sim.tsolta[t.id]?' Está solta: não tem caminho até ao − da fonte (há algo aberto pelo meio), por isso não tem uma tensão definida e não passa corrente.':''}</p>
@@ -456,7 +472,7 @@ function renderPanel0(){const P=$('insp');FL.classList.remove('wide','tall','big
   P.innerHTML=`<div class="tsec tfirst"><div class="tag">Testar ${esc(c.id)}</div>
     ${isF?'':`<div class="qrow"><span>A energia chega à entrada?</span>${qSw('chega',t.chega)}</div>`}
     <div class="qrow ${!isF&&t.chega!=='sim'?'off':''}"><span>${isF?`A fonte tem tensão (perto de ${fmt(c.tensao)} V)?`:'A corrente passa e sai do outro lado?'}</span>${qSw('passa',t.passa)}</div>${isF?'':`<p class="small" style="margin:-6px 0 0;visibility:${t.chega!=='sim'?'visible':'hidden'}">Responde primeiro à de cima: só dá para saber se passa depois de a energia chegar.</p>`}
-    <button class="btn pri" data-act="next">Ir para o próximo a testar</button>${nmsgH()}</div>
+    ${nmsgH()}</div>
     <div><div class="tag">${esc(ty.nome)} · arrasta na placa para mover</div></div><p>${esc(tx(ty.desc,c))}</p>${fieldsFor(c)}
     <div><div class="tag" style="margin-bottom:6px">Valores esperados (em relação ao − da fonte)</div><div id="rdo">${readout(c)}</div></div>${['condensador','microfone','altifalante','motor'].includes(c.tipo)?tCtl():''}${warns}
     <div class="tsec">    <details><summary>Como testar com o multímetro</summary><p>${esc(tx(ty.how,c))}</p></details>
@@ -466,6 +482,7 @@ function renderPanel0(){const P=$('insp');FL.classList.remove('wide','tall','big
 const PLACAS=[[12.4,7.4,'Pequena'],[18,11,'Média'],[24,15,'Grande'],[32,20,'Enorme']];
 function placaHTML(){const L=circ.placa.largura,A=circ.placa.altura,fora=circ.componentes.filter(c=>Math.abs(c.x)>L/2-.2||Math.abs(c.y)>A/2-.2).map(c=>c.id);
   return`<div class="psec"><div class="tag">Tamanho da placa</div><div class="chipset">${PLACAS.map(([w,h,n])=>`<button data-placa="${w}x${h}" aria-pressed="${w===L&&h===A}">${n} · ${fmt(w)}×${fmt(h)}</button>`).join('')}</div>
+  <div class="tag" style="margin-top:6px">Cor da placa</div><div class="cores">${Object.entries(PLACA_CORES).map(([k,v])=>`<button class="cor" data-pcor="${k}" aria-pressed="${circ.placa.cor===k}" title="${k}" aria-label="Placa ${k}" style="background:#${v.toString(16).padStart(6,'0')}"></button>`).join('')}</div>
   <div class="row2"><label class="f">Largura<input type="number" id="plw" min="6" max="60" step="0.5" value="${L}"></label><label class="f">Altura<input type="number" id="plh" min="4" max="40" step="0.5" value="${A}"></label></div>
   ${fora.length?`<p class="warn">Fora da placa: ${esc(fora.join(', '))}. Arrasta-os para dentro ou aumenta a placa.</p>`:''}</div>`}
 function setPlaca(w,h){w=Math.max(6,Math.min(60,+w||12.4));h=Math.max(4,Math.min(40,+h||7.4));edit(()=>{circ.placa.largura=w;circ.placa.altura=h})}
@@ -492,16 +509,18 @@ insp.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
   if(act==='cut'){const c=byId(sel.id);edit(()=>{cortarPista(c)});return}
   if(act==='del')return apagar();if(act==='rot')return rodar();
   if(act==='fcor'){const c=byId(sel.id);edit(()=>{c.cor=b.dataset.v});return}
+  if(b.dataset.txs){const t=byTx(sel.id);edit(()=>{t.tamanho=+b.dataset.txs});return}
+  if(b.dataset.pcor){edit(()=>{circ.placa.cor=b.dataset.pcor});return}
   if(b.dataset.placa){const [w,h]=b.dataset.placa.split('x');setPlaca(w,h);return}
   if(act==='som'){soundOn=!soundOn;if(soundOn)audio();else sndSilence();renderPanel();return}
   if(act==='micreal'){const c=byId(sel.id);if(!c.real){micStart().then(ok=>{if(ok){micErr='';edit(()=>{c.real=true})}else renderPanel()})}else edit(()=>{c.real=false});return}
   if(act==='toggle'){const c=byId(sel.id);edit(()=>{c[b.dataset.k]=!c[b.dataset.k]});return}
   if(b.dataset.set){const c=byId(sel.id);edit(()=>{c[b.dataset.set]=parseFloat(b.dataset.v)})}});
-insp.addEventListener('change',e=>{const el=e.target;if(el.id==='plw'||el.id==='plh'){setPlaca($('plw').value,$('plh').value);return}if(el.id==='nota'){build();return}if(el.dataset.r){rSnap=false;changed();return}if(!el.dataset.f||!sel)return;const c=byId(sel.id),k=el.dataset.f;let v=el.value;
+insp.addEventListener('change',e=>{const el=e.target;if(el.id==='txin'){rSnap=false;return}if(el.id==='plw'||el.id==='plh'){setPlaca($('plw').value,$('plh').value);return}if(el.id==='nota'){build();return}if(el.dataset.r){rSnap=false;changed();return}if(!el.dataset.f||!sel)return;const c=byId(sel.id),k=el.dataset.f;let v=el.value;
   if(typeof TYPES[c.tipo].def[k]==='number'){v=(k==='valor'||k==='capacitancia')?parseNum(v):parseFloat(String(v).replace(',','.'));if(!(v>0)){el.setCustomValidity('Valor inválido');el.reportValidity();return}}
   edit(()=>{c[k]=v})});
 let rSnap=false;
-insp.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.r&&sel){const c=byId(sel.id);if(!rSnap){snap();rSnap=true}c[el.dataset.r]=+el.value;
+insp.addEventListener('input',e=>{const el=e.target;if(el.id==='txin'&&sel&&sel.k==='t'){const t=byTx(sel.id);if(!rSnap){snap();rSnap=true}t.texto=el.value.slice(0,60);save();build();renderJSON();return}if(el.dataset&&el.dataset.r&&sel){const c=byId(sel.id);if(!rSnap){snap();rSnap=true}c[el.dataset.r]=+el.value;
     sim=simular(circ,tState.t>0?{dt:DT,vc:tState.vc,st:tState.st,t:tState.t,mic:micLvl}:{});TS=testState();save();build();const ro=$('rdo');if(ro)ro.innerHTML=readout(c);const pv=insp.querySelector('[data-pv]');if(pv)pv.textContent=Math.round(c[el.dataset.r])+'%';renderDiag();renderJSON();return}if(e.target.id==='nota'&&sel){Tw(sel.id).nota=e.target.value;save();renderJSON()}});
 const GRUPOS=[[0,'O básico'],[4,'Resistência e Lei de Ohm'],[8,'LEDs e potência'],[10,'Circuitos com ramos'],[12,'Tempo e transístores'],[15,'Ferramentas']];
 const IC_OK='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';

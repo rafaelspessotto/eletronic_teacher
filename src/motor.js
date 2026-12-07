@@ -50,6 +50,7 @@ const TYPES={
     how:'Desligado: continuidade de ponta a ponta. Abana-o com cuidado: se o apito falha, está partido por dentro.'}
 };
 const MOTOR=n=>{const v=n||3,R=v*v/3,k=(v-.15*3/v*R)/838,inl=.15*3/v;return{R,k,b:k*inl/838,J:4.6e-7*(v/3)**2,istall:v/R}};
+const PLACA_CORES={verde:0x1d6b3c,azul:0x1f4f8f,preto:0x17191a,vermelho:0x9b2020,roxo:0x4d2b7d,branco:0xe8e8e2,amarelo:0xd6a10a};
 const FIO_CORES={vermelho:0xd8262b,preto:0x222222,azul:0x2266dd,verde:0x22a447,amarelo:0xf2c300,laranja:0xf07a12,branco:0xeeeeee,cinzento:0x8a8f94,roxo:0x7b3fc0};
 const RINT={fonte:.05,fio:.01,interruptor:.02,botao:.02,fusivel:.05},G_PISTA=1000,GMIN=1e-9,OPEN=1e-12;
 
@@ -73,7 +74,8 @@ function normalizar(j){const erros=[];
   if(!j||typeof j!=='object')return{erros:['O ficheiro não tem um objeto JSON.']};
   if(j.formato&&j.formato!==FORMATO)erros.push(`"formato" devia ser "${FORMATO}".`);
   const circ={formato:FORMATO,versao:VERSAO,nome:String(j.nome||'Circuito sem nome').slice(0,80),
-    placa:{largura:+(j.placa&&j.placa.largura)||12.4,altura:+(j.placa&&j.placa.altura)||7.4},componentes:[],pistas:[],testes:{}};
+    placa:{largura:+(j.placa&&j.placa.largura)||12.4,altura:+(j.placa&&j.placa.altura)||7.4,cor:PLACA_CORES[j.placa&&j.placa.cor]?j.placa.cor:'verde'},componentes:[],pistas:[],textos:[],testes:{}};
+  (Array.isArray(j.textos)?j.textos:[]).forEach((t,n)=>{if(!t)return;circ.textos.push({id:String(t.id||'T'+(n+1)).slice(0,16),texto:String(t.texto==null?'Texto':t.texto).slice(0,60),x:+t.x||0,y:+t.y||0,rot:((+t.rot||0)%360+360)%360,tamanho:Math.max(.25,Math.min(2,+t.tamanho||.5))})});
   const ids=new Set();
   (Array.isArray(j.componentes)?j.componentes:[]).forEach((c,n)=>{
     if(!c||!TYPES[c.tipo]){erros.push(`Componente ${n+1}: tipo "${c&&c.tipo}" desconhecido.`);return}
