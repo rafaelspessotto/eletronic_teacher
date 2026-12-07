@@ -469,7 +469,7 @@ function irProximo(){const cur=sel&&sel.k==='c'?sel.id:'',n=TS.next,say=(id,t)=>
   if(!falta){say(null,'Já testaste tudo o que dava para testar. Vê o resumo no separador Diagnóstico.');return}
   say(falta.id,`Não há um próximo “seguro”: a energia ainda não foi confirmada até à entrada de ${falta.id}. Confirma primeiro os componentes antes dele, ou testa-o diretamente se já sabes que a energia lá chega.`)}
 const nmsgH=()=>nextMsg&&nextMsg.id===(sel&&sel.k==='c'?sel.id:'')?`<p class="warn nmsg">${esc(nextMsg.t)}</p>`:'';
-const qSw=(q,v)=>`<div class="qsw"><button class="sw3" role="switch" data-q3="${q}" data-s="${v||'x'}" aria-checked="${v==='sim'?'true':v==='nao'?'false':'mixed'}" aria-label="${v==='sim'?'Sim':v==='nao'?'Não':'Ainda não sei'}" title="${v?'Clica para trocar entre Sim e Não':'Ainda não respondeste: clica para dizer Sim (outra vez para Não)'}"><span class="sw-k"></span></button>${v?`<button class="qclr" data-q3="${q}" data-clr="1" title="Voltar a “não sei”" aria-label="Voltar a não sei">não sei</button>`:''}</div>`;
+const qSw=(q,v)=>`<div class="qsw"><button class="sw3" role="switch" data-q3="${q}" data-s="${v||'x'}" aria-checked="${v==='sim'}" aria-label="${v==='sim'?'Sim':'Não'}" title="${v?'Clica para trocar entre Sim e Não':'Ainda não confirmado: clica para Sim'}"><span class="sw-k"></span></button></div>`;
 const segB=v=>[['sim','Sim'],['nao','Não'],['','Não sei']].map(([k,l])=>`<button data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join('');
 const insp=$('insp');
 $('ffoot').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.dataset.act==='lprev')lessonGo(lstep-1);if(b.dataset.act==='lnext')lessonGo(lstep+1);$('insp').scrollTop=0});
