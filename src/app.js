@@ -776,7 +776,7 @@ async function kvSet(k,v){try{const db=await idb();await new Promise((res,rej)=>
 async function kvGet(k){try{const db=await idb();return await new Promise((res,rej)=>{const r=db.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}catch(e){return null}}
 function saveUI(err){const b=$('guardar'),st=$('gstat');
   b.title=err||(fh?`Guarda em ${fhName}${lastSaved?' (última vez às '+lastSaved+')':''}. Também guarda sozinho quando mudas de modo. Ctrl+S`:FS?'Guardar o circuito num ficheiro .json (Ctrl+S). Depois disso, guarda sozinho sempre que mudas de modo.':'Este navegador não deixa guardar diretamente num ficheiro: usa “Descarregar .json”. O circuito fica guardado no navegador.');
-  st.textContent=err?'Não guardou':fh?(lastSaved?`${fhName} · ${lastSaved}`:fhName):'Só no navegador';st.style.color=err?'var(--bad)':''}
+  const nm=fh?fhName.replace(/\.json$/i,''):'';st.title=b.title;st.innerHTML=err?'<b style="color:var(--bad)">Não guardou</b>':fh?`<b>${esc(nm)}</b><span>${lastSaved?'guardado às '+lastSaved:'.json'}</span>`:'<span>Ainda não guardado num ficheiro (só no navegador)</span>'}
 async function guardarFicheiro(pedir){const txt=pretty(mode==='aprender'&&userCirc?userCirc:circ),nome=((mode==='aprender'&&userCirc?userCirc:circ).nome||'circuito').replace(/[^\wÀ-ÿ -]/g,'').trim().replace(/\s+/g,'-')||'circuito',g=gen;let h=fh;
   try{if(!h){if(!FS||!pedir)return false;
       h=await window.showSaveFilePicker({suggestedName:nome+'.json',startIn:'desktop',types:[{description:'Circuito (JSON)',accept:{'application/json':['.json']}}]});

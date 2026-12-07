@@ -42,7 +42,9 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 <body>
 <style>
 .top{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px max(2vw,12px);background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;margin-right:auto;white-space:nowrap}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;white-space:nowrap}
+.fname{flex:1;min-width:0;display:flex;justify-content:safe center;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}
+.fname b{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis}@media (max-width:1100px){.fname span{display:none}}.fname span{font-size:12px;color:var(--mute);flex:none}
 .brand svg{width:26px;height:26px}
 .modes{display:inline-flex;border:1px solid var(--line);border-radius:11px;padding:3px;background:var(--panel)}
 .modes button{min-height:36px;padding:0 14px;border:0;border-radius:8px;background:transparent;font-weight:700;font-size:15px}
@@ -56,9 +58,10 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 </style>
 <header class="top">
   <div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="26" height="20" rx="3" fill="#1d6b3c" stroke="#1d6b3c"/><path d="M7 16h5l2-4 4 8 2-4h5" stroke="#f5c400"/></svg>Rastreador de corrente</div>
+  <div class="fname" id="gstat" aria-live="polite"></div>
   <div class="modes" role="group" aria-label="Modo"><button data-mode="aprender">Aprender</button><button data-mode="placa">Placa</button></div>
   <div class="ib">
-    <button class="ic" id="guardar" aria-label="Guardar"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-2z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg></button><span id="gstat" class="small" style="max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:6px"></span>
+    <button class="ic" id="guardar" aria-label="Guardar"><svg class="i" viewBox="0 0 24 24"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-2z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg></button>
     <button class="ic" id="undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
     <div class="mwrap"><button class="ic mbtn" id="fmenu" aria-haspopup="menu" aria-expanded="false" aria-controls="fmenuL" title="Circuito: novo, abrir ou exemplos"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1"/><path d="M3 7v10a2 2 0 0 0 2 2h12.5a2 2 0 0 0 1.9-1.4L21.8 12a1 1 0 0 0-1-1.3H8.2a2 2 0 0 0-1.9 1.4L3.5 19"/></svg><svg class="car" viewBox="0 0 10 10" width="10" height="10"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="menu" id="fmenuL" role="menu" hidden>
@@ -1931,7 +1934,7 @@ async function kvSet(k,v){try{const db=await idb();await new Promise((res,rej)=>
 async function kvGet(k){try{const db=await idb();return await new Promise((res,rej)=>{const r=db.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}catch(e){return null}}
 function saveUI(err){const b=$('guardar'),st=$('gstat');
   b.title=err||(fh?`Guarda em ${fhName}${lastSaved?' (última vez às '+lastSaved+')':''}. Também guarda sozinho quando mudas de modo. Ctrl+S`:FS?'Guardar o circuito num ficheiro .json (Ctrl+S). Depois disso, guarda sozinho sempre que mudas de modo.':'Este navegador não deixa guardar diretamente num ficheiro: usa “Descarregar .json”. O circuito fica guardado no navegador.');
-  st.textContent=err?'Não guardou':fh?(lastSaved?`${fhName} · ${lastSaved}`:fhName):'Só no navegador';st.style.color=err?'var(--bad)':''}
+  const nm=fh?fhName.replace(/\.json$/i,''):'';st.title=b.title;st.innerHTML=err?'<b style="color:var(--bad)">Não guardou</b>':fh?`<b>${esc(nm)}</b><span>${lastSaved?'guardado às '+lastSaved:'.json'}</span>`:'<span>Ainda não guardado num ficheiro (só no navegador)</span>'}
 async function guardarFicheiro(pedir){const txt=pretty(mode==='aprender'&&userCirc?userCirc:circ),nome=((mode==='aprender'&&userCirc?userCirc:circ).nome||'circuito').replace(/[^\wÀ-ÿ -]/g,'').trim().replace(/\s+/g,'-')||'circuito',g=gen;let h=fh;
   try{if(!h){if(!FS||!pedir)return false;
       h=await window.showSaveFilePicker({suggestedName:nome+'.json',startIn:'desktop',types:[{description:'Circuito (JSON)',accept:{'application/json':['.json']}}]});
